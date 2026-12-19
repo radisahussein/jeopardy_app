@@ -21,3 +21,8 @@ enabled = false
 
 [analytics]
 enabled = false
+
+# Hosts are created by the project's owner, never by sign-up: open sign-up would let anyone holding the
+# public anon key become a signed-in user. A hosted project needs the same switch in its Auth settings.
+[auth]
+enable_signup = false
