@@ -1,7 +1,6 @@
 "use client";
 
 import { useState, useEffect } from "react";
-import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
 import { GameWithRounds, GameSession, SessionTeamWithTeam, Question, BoardState, Json } from "@/lib/types";
 import { Button } from "@/components/ui/button";
@@ -20,7 +19,6 @@ type Props = {
 };
 
 export default function RunPanel({ session: initialSession, game, initialSessionTeams }: Props) {
-  const router = useRouter();
   const supabase = createClient();
 
   const [session, setSession] = useState(initialSession);
@@ -53,9 +51,6 @@ export default function RunPanel({ session: initialSession, game, initialSession
   const activeQuestion = boardState.active_question
     ? findQuestion(game, boardState.active_question.question_id)
     : null;
-
-  const [boardUrl, setBoardUrl] = useState(`/play/${session.id}`);
-  useEffect(() => { setBoardUrl(`${window.location.origin}/play/${session.id}`); }, [session.id]);
 
   async function updateBoardState(newState: Partial<BoardState>) {
     const merged = { ...boardState, ...newState } as BoardState;
@@ -377,7 +372,7 @@ export default function RunPanel({ session: initialSession, game, initialSession
           <h1 className="font-russo text-lg text-white uppercase tracking-widest">{game.title}</h1>
           <p className="text-xs text-white/40 font-chakra mt-0.5">{currentRound?.name ?? "No round"}</p>
         </div>
-        <a href={boardUrl} target="_blank" rel="noopener noreferrer">
+        <a href={`/play/${session.id}`} target="_blank" rel="noopener noreferrer">
           <Button variant="ghost" size="sm" className="gap-1.5 text-xs font-chakra text-white/40 hover:text-[#FFDB58] hover:bg-[#FFDB58]/5 border border-white/10 hover:border-[#FFDB58]/20">
             <ExternalLink className="w-3.5 h-3.5" />
             Board
@@ -414,7 +409,6 @@ export default function RunPanel({ session: initialSession, game, initialSession
         </div>
       ) : session.status === "final_jeopardy" ? (
         <FinalJeopardyPanel
-          game={game}
           sessionTeams={sessionTeams}
           boardState={boardState}
           finalWagers={finalWagers}
@@ -586,7 +580,7 @@ function ActiveQuestionPanel({
   }
 
   // Question info card (shown always)
-  const QuestionCard = () => (
+  const questionCard = (
     <div className={`rounded-xl border overflow-hidden ${
       isDouble
         ? "bg-[#FFDB58]/8 border-[#FFDB58]/30 shadow-[0_0_20px_rgba(255,219,88,0.1)]"
@@ -669,7 +663,7 @@ function ActiveQuestionPanel({
   if (isDouble && (phase === "wagering" || phase === "picking_team")) {
     return (
       <div className="space-y-3">
-        <QuestionCard />
+        {questionCard}
         <div className="j-card p-4 space-y-3">
           <h3 className="text-[10px] font-russo text-[#FFDB58]/60 uppercase tracking-widest">Set Wager</h3>
 
@@ -720,7 +714,7 @@ function ActiveQuestionPanel({
   if (isDouble && phase === "judging") {
     return (
       <div className="space-y-3">
-        <QuestionCard />
+        {questionCard}
         <div className="grid grid-cols-2 gap-3">
           <Button onClick={() => onJudgeDouble(true)}
             className="h-16 bg-[#228B22]/20 hover:bg-[#228B22]/30 text-[#228B22] border border-[#228B22]/40 font-russo text-lg uppercase tracking-widest gap-2">
@@ -745,7 +739,7 @@ function ActiveQuestionPanel({
   // Normal question: multi-attempt flow
   return (
     <div className="space-y-3">
-      <QuestionCard />
+      {questionCard}
 
       {/* Attempt log */}
       {attempts.length > 0 && (
@@ -825,10 +819,9 @@ function ActiveQuestionPanel({
 }
 
 function FinalJeopardyPanel({
-  game, sessionTeams, boardState, finalWagers, setFinalWagers,
+  sessionTeams, boardState, finalWagers, setFinalWagers,
   onSubmitWagers, onJudge, onReveal, onEnd, finalQuestion,
 }: {
-  game: GameWithRounds;
   sessionTeams: SessionTeamWithTeam[];
   boardState: BoardState;
   finalWagers: Record<string, number>;

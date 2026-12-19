@@ -527,13 +527,17 @@ function ScoreCard({ sessionTeam, rank }: { sessionTeam: SessionTeamWithTeam; ra
   const [flash, setFlash] = useState<"up" | "down" | null>(null);
   const isFirst = rank === 1;
 
+  // Compared during render, as React advises over an effect, so the flash paints with the new score.
+  if (sessionTeam.score !== prevScore) {
+    setPrevScore(sessionTeam.score);
+    setFlash(sessionTeam.score > prevScore ? "up" : "down");
+  }
+
   useEffect(() => {
-    if (sessionTeam.score !== prevScore) {
-      setFlash(sessionTeam.score > prevScore ? "up" : "down");
-      setPrevScore(sessionTeam.score);
-      setTimeout(() => setFlash(null), 700);
-    }
-  }, [sessionTeam.score, prevScore]);
+    if (!flash) return;
+    const t = setTimeout(() => setFlash(null), 700);
+    return () => clearTimeout(t);
+  }, [flash, prevScore]);
 
   const teamColor = sessionTeam.team?.color ?? "#ffffff";
 

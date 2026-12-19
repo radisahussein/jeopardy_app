@@ -11,10 +11,19 @@ type SessionTeamWithTeam = SessionTeam & { team: Team };
 type Props = {
   game: Game;
   sessionTeams: SessionTeamWithTeam[];
-  sessionId: string;
 };
 
-export default function FinalLeaderboard({ game, sessionTeams, sessionId }: Props) {
+// A fixed, evenly spread scatter (R2 sequence): random positions would differ between the server
+// render and hydration.
+const STARS = Array.from({ length: 30 }, (_, i) => ({
+  left: ((0.5 + i * 0.7548776662) % 1) * 100,
+  top: ((0.5 + i * 0.569840291) % 1) * 100,
+  opacity: 0.1 + (i % 6) / 10,
+  duration: 2 + (i % 4),
+  delay: (i * 0.37) % 3,
+}));
+
+export default function FinalLeaderboard({ game, sessionTeams }: Props) {
   const [show, setShow] = useState(false);
 
   useEffect(() => {
@@ -31,21 +40,13 @@ export default function FinalLeaderboard({ game, sessionTeams, sessionId }: Prop
     >
       {/* Background stars */}
       <div className="absolute inset-0 overflow-hidden pointer-events-none">
-        {Array.from({ length: 30 }).map((_, i) => (
+        {STARS.map((star, i) => (
           <motion.div
             key={i}
             className="absolute w-1 h-1 bg-white rounded-full"
-            style={{
-              left: `${Math.random() * 100}%`,
-              top: `${Math.random() * 100}%`,
-              opacity: Math.random() * 0.5 + 0.1,
-            }}
+            style={{ left: `${star.left}%`, top: `${star.top}%`, opacity: star.opacity }}
             animate={{ opacity: [0.1, 0.6, 0.1] }}
-            transition={{
-              duration: Math.random() * 3 + 2,
-              repeat: Infinity,
-              delay: Math.random() * 3,
-            }}
+            transition={{ duration: star.duration, repeat: Infinity, delay: star.delay }}
           />
         ))}
       </div>

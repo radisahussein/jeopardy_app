@@ -36,5 +36,5 @@ export default async function FinalPage({
 
   const sorted = [...(sessionTeams ?? [])].sort((a, b) => b.score - a.score);
 
-  return <FinalLeaderboard game={game} sessionTeams={sorted} sessionId={sessionId} />;
+  return <FinalLeaderboard game={game} sessionTeams={sorted} />;
 }
