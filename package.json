@@ -6,7 +6,10 @@
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
-    "lint": "eslint"
+    "lint": "eslint",
+    "db:start": "npx -y supabase@3.5.0 start",
+    "db:stop": "npx -y supabase@3.5.0 stop",
+    "db:reset": "npx -y supabase@3.5.0 db reset"
   },
   "dependencies": {
     "@base-ui/react": "^1.5.0",

@@ -1,0 +1,23 @@
+# Local stack for `npx supabase@3.5.0 start`. Settings not listed keep the CLI defaults.
+# Ports sit one hundred above the defaults so this stack can run beside another local Supabase project.
+project_id = "jeopardy_app"
+
+[api]
+port = 54421
+
+[db]
+port = 54422
+shadow_port = 54420
+
+# The app uses only Postgres, Auth, the REST API, Realtime, Storage and the API gateway.
+[studio]
+enabled = false
+
+[local_smtp]
+enabled = false
+
+[edge_runtime]
+enabled = false
+
+[analytics]
+enabled = false
