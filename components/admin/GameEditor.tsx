@@ -171,6 +171,12 @@ export default function GameEditor({ game: initialGame }: Props) {
 
     if (error) { toast.error("Failed to save question"); return; }
 
+    // The dialog only drops an image from its draft. The stored file goes once the question no longer points
+    // at it, so Cancel never leaves a question showing a deleted image.
+    const oldImage = editingQuestion?.image_url;
+    const oldPath = oldImage?.split("/question-images/")[1];
+    if (oldPath && oldImage !== q.image_url) await supabase.storage.from("question-images").remove([oldPath]);
+
     setGame((g) => ({
       ...g,
       rounds: g.rounds.map((r) => ({

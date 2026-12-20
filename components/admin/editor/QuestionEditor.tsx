@@ -40,13 +40,6 @@ export default function QuestionEditor({ question: initialQ, onSave, onClose }: 
     e.target.value = "";
   }
 
-  async function removeImage() {
-    if (!q.image_url) return;
-    const path = q.image_url.split("/question-images/")[1];
-    if (path) await supabase.storage.from("question-images").remove([path]);
-    update({ image_url: null });
-  }
-
   return (
     <Dialog open onOpenChange={(open) => { if (!open) onClose(); }}>
       <DialogContent className="max-w-lg bg-[#0F1050] border-white/10 text-white">
@@ -89,7 +82,7 @@ export default function QuestionEditor({ question: initialQ, onSave, onClose }: 
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img src={q.image_url} alt="Question image" className="w-full max-h-40 object-contain" />
                 <button
-                  onClick={removeImage}
+                  onClick={() => update({ image_url: null })}
                   className="absolute top-2 right-2 bg-black/60 hover:bg-black/80 text-white rounded-full p-1 transition-colors"
                 >
                   <X className="w-3.5 h-3.5" />
