@@ -271,6 +271,10 @@ export type Database = {
         };
         Returns: void;
       };
+      board: {
+        Args: { p_session_id: string };
+        Returns: Board | null;
+      };
     };
     Enums: Record<string, never>;
     CompositeTypes: Record<string, never>;
@@ -331,4 +335,16 @@ export type GameWithRounds = Game & {
 export type SessionWithDetails = GameSession & {
   game: Game;
   session_teams: (SessionTeam & { team: Team })[];
+};
+
+// What the public board may show of a session, as supabase/migrations/007_public_board.sql builds it.
+export type Board = {
+  title: string;
+  session: GameSession;
+  teams: SessionTeamWithTeam[];
+  rounds: (Pick<Round, "id" | "name"> & {
+    categories: (Pick<Category, "id" | "name"> & { questions: Pick<Question, "id" | "points">[] })[];
+  })[];
+  question: (Pick<Question, "id" | "points" | "is_double" | "image_url"> & { text: string | null; answer: string | null }) | null;
+  final: { category: string | null; text: string | null; answer: string | null } | null;
 };

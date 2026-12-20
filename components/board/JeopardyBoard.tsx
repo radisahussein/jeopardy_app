@@ -3,24 +3,17 @@
 import { useState, useEffect, useRef } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { createClient } from "@/lib/supabase/client";
-import { GameWithRounds, GameSession, SessionTeam, SessionTeamWithTeam, BoardState } from "@/lib/types";
-import { formatDollars, findQuestion } from "@/lib/game-utils";
+import { Board, SessionTeamWithTeam } from "@/lib/types";
+import { formatDollars } from "@/lib/game-utils";
 import { Star } from "lucide-react";
 import { useRouter } from "next/navigation";
 
-type Props = {
-  session: GameSession;
-  game: GameWithRounds;
-  initialSessionTeams: SessionTeamWithTeam[];
-};
-
-export default function JeopardyBoard({ session: initialSession, game, initialSessionTeams }: Props) {
+export default function JeopardyBoard({ initialBoard }: { initialBoard: Board }) {
   const router = useRouter();
 
-  const [session, setSession] = useState(initialSession);
-  const [boardState, setBoardState] = useState<BoardState>(initialSession.board_state);
-  const [sessionTeams, setSessionTeams] = useState(initialSessionTeams);
-  const boardStateRef = useRef(initialSession.board_state); // kept for animation event dedup
+  const [board, setBoard] = useState(initialBoard);
+  const { session, teams: sessionTeams, question: activeQuestion } = board;
+  const boardState = session.board_state;
 
   // Incorrect flash state
   const [showIncorrectFlash, setShowIncorrectFlash] = useState(false);
@@ -36,10 +29,7 @@ export default function JeopardyBoard({ session: initialSession, game, initialSe
   } | null>(null);
   const prevDrainEventId = useRef<string | null>(null);
 
-  const currentRound = game.rounds.find((r) => r.id === session.current_round_id) ?? game.rounds[0];
-  const activeQuestion = boardState.active_question
-    ? findQuestion(game, boardState.active_question.question_id)
-    : null;
+  const currentRound = board.rounds.find((r) => r.id === session.current_round_id) ?? board.rounds[0];
 
   // Redirect when game ends
   useEffect(() => {
@@ -60,7 +50,7 @@ export default function JeopardyBoard({ session: initialSession, game, initialSe
     const ev = boardState.active_question?.score_delta_event;
     if (ev && ev.event_id !== prevDrainEventId.current) {
       prevDrainEventId.current = ev.event_id;
-      const team = game.teams.find((t) => t.id === ev.team_id);
+      const team = sessionTeams.find((st) => st.team_id === ev.team_id)?.team;
       setDrainEvent({
         ...ev,
         teamName: team?.name ?? "",
@@ -71,56 +61,45 @@ export default function JeopardyBoard({ session: initialSession, game, initialSe
   }, [
     boardState.active_question?.last_incorrect_event,
     boardState.active_question?.score_delta_event,
-    game.teams,
+    sessionTeams,
   ]);
 
-  // Subscribe to Realtime changes for session board_state and team scores
+  // Realtime only signals that the session or a score changed; the board then reads board() again, since
+  // the changed rows cannot carry the question text the host just opened. Reading again on every
+  // (re)subscribe also catches up on whatever changed while the TV was offline.
   useEffect(() => {
     const supabase = createClient();
+    let latest = 0;
+
+    async function refresh() {
+      const call = ++latest;
+      const { data } = await supabase.rpc("board", { p_session_id: initialBoard.session.id });
+      // An older read that answers late must not overwrite a newer one.
+      if (data && call === latest) setBoard(data);
+    }
 
     const channel = supabase
-      .channel(`session-${initialSession.id}`)
+      .channel(`session-${initialBoard.session.id}`)
       .on(
         "postgres_changes",
-        {
-          event: "UPDATE",
-          schema: "public",
-          table: "game_sessions",
-          filter: `id=eq.${initialSession.id}`,
-        },
-        (payload) => {
-          const updated = payload.new as unknown as GameSession;
-          const newBoardState = updated.board_state as BoardState;
-          boardStateRef.current = newBoardState;
-          setSession(updated);
-          setBoardState(newBoardState);
-        }
+        { event: "UPDATE", schema: "public", table: "game_sessions", filter: `id=eq.${initialBoard.session.id}` },
+        refresh
       )
       .on(
         "postgres_changes",
-        {
-          event: "UPDATE",
-          schema: "public",
-          table: "session_teams",
-          filter: `session_id=eq.${initialSession.id}`,
-        },
-        (payload) => {
-          const updated = payload.new as SessionTeam;
-          setSessionTeams((prev) =>
-            prev.map((st) => st.id === updated.id ? { ...st, score: updated.score } : st)
-          );
-        }
+        { event: "UPDATE", schema: "public", table: "session_teams", filter: `session_id=eq.${initialBoard.session.id}` },
+        refresh
       )
-      .subscribe();
+      .subscribe((status) => {
+        if (status === "SUBSCRIBED") refresh();
+      });
 
     return () => {
       supabase.removeChannel(channel);
     };
-  }, [initialSession.id]);
+  }, [initialBoard.session.id]);
 
-  const pickerTeam = boardState.active_question?.picking_team_id
-    ? game.teams.find((t) => t.id === boardState.active_question?.picking_team_id)
-    : null;
+  const pickerTeam = sessionTeams.find((st) => st.team_id === boardState.active_question?.picking_team_id)?.team;
 
   return (
     <div className="h-screen w-screen flex flex-col overflow-hidden" style={{ backgroundColor: "#191970" }}>
@@ -214,21 +193,21 @@ export default function JeopardyBoard({ session: initialSession, game, initialSe
 
                 {boardState.screen === "final_wager" && (
                   <>
-                    {game.final_jeopardy_question?.category && (
+                    {board.final?.category && (
                       <motion.div
                         initial={{ opacity: 0, y: 10 }}
                         animate={{ opacity: 1, y: 0 }}
                         transition={{ delay: 0.3 }}
                         className="text-3xl sm:text-4xl md:text-5xl font-black text-white uppercase tracking-widest mb-4"
                       >
-                        {game.final_jeopardy_question.category}
+                        {board.final.category}
                       </motion.div>
                     )}
                     <p className="text-white/50 text-lg font-chakra">Place your wagers...</p>
                   </>
                 )}
 
-                {(boardState.screen === "final_question" || boardState.screen === "final_reveal") && game.final_jeopardy_question && (
+                {(boardState.screen === "final_question" || boardState.screen === "final_reveal") && board.final && (
                   <motion.div
                     initial={{ opacity: 0, y: 20 }}
                     animate={{ opacity: 1, y: 0 }}
@@ -236,10 +215,10 @@ export default function JeopardyBoard({ session: initialSession, game, initialSe
                     className="space-y-4"
                   >
                     <div className="text-sm font-russo text-[#FFDB58]/60 uppercase tracking-widest">
-                      {game.final_jeopardy_question.category}
+                      {board.final.category}
                     </div>
                     <p className="text-white font-black text-2xl sm:text-3xl md:text-4xl leading-tight">
-                      {game.final_jeopardy_question.text}
+                      {board.final.text}
                     </p>
                     {boardState.screen === "final_reveal" && (
                       <motion.div
@@ -249,7 +228,7 @@ export default function JeopardyBoard({ session: initialSession, game, initialSe
                         className="mt-4 px-4 py-3 rounded-xl border border-[#FFDB58]/30 bg-[#FFDB58]/8"
                       >
                         <div className="text-[10px] font-russo text-[#FFDB58]/50 uppercase tracking-widest mb-1">Answer</div>
-                        <p className="text-[#FFDB58] font-black text-xl sm:text-2xl">{game.final_jeopardy_question.answer}</p>
+                        <p className="text-[#FFDB58] font-black text-xl sm:text-2xl">{board.final.answer}</p>
                       </motion.div>
                     )}
                   </motion.div>

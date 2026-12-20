@@ -2,14 +2,12 @@
 
 import { useEffect, useState } from "react";
 import { motion } from "framer-motion";
-import { Game, SessionTeam, Team } from "@/lib/types";
+import { SessionTeamWithTeam } from "@/lib/types";
 import { formatDollars } from "@/lib/game-utils";
 import { Trophy, Medal, Star } from "lucide-react";
 
-type SessionTeamWithTeam = SessionTeam & { team: Team };
-
 type Props = {
-  game: Game;
+  title: string;
   sessionTeams: SessionTeamWithTeam[];
 };
 
@@ -23,7 +21,7 @@ const STARS = Array.from({ length: 30 }, (_, i) => ({
   delay: (i * 0.37) % 3,
 }));
 
-export default function FinalLeaderboard({ game, sessionTeams }: Props) {
+export default function FinalLeaderboard({ title, sessionTeams }: Props) {
   const [show, setShow] = useState(false);
 
   useEffect(() => {
@@ -66,7 +64,7 @@ export default function FinalLeaderboard({ game, sessionTeams }: Props) {
           <Trophy className="w-10 h-10 text-[#FFDB58]" />
         </div>
         <p className="text-[#FFDB58]/60 font-medium tracking-widest uppercase text-sm">
-          {game.title}
+          {title}
         </p>
       </motion.div>
 
