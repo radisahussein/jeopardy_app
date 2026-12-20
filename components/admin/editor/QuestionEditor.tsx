@@ -47,19 +47,11 @@ export default function QuestionEditor({ question: initialQ, onSave, onClose }: 
           <DialogTitle className="font-russo text-white uppercase tracking-widest text-base">Edit Question</DialogTitle>
         </DialogHeader>
         <div className="space-y-4 mt-2">
-          <div className="grid grid-cols-2 gap-3">
-            <div className="space-y-1.5">
-              <Label className="text-xs font-russo text-white/50 uppercase tracking-wider">Point Value</Label>
-              <Input type="number" value={q.points}
-                onChange={(e) => update({ points: parseInt(e.target.value) || 0 })}
-                className="j-input h-9 font-russo text-[#FFDB58]" min={0} step={100} />
-            </div>
-            <div className="space-y-1.5">
-              <Label className="text-xs font-russo text-white/50 uppercase tracking-wider">Display Order</Label>
-              <Input type="number" value={q.order}
-                onChange={(e) => update({ order: parseInt(e.target.value) || 0 })}
-                className="j-input h-9 font-chakra" min={0} />
-            </div>
+          <div className="space-y-1.5">
+            <Label className="text-xs font-russo text-white/50 uppercase tracking-wider">Point Value</Label>
+            <Input type="number" value={q.points}
+              onChange={(e) => update({ points: parseInt(e.target.value) || 0 })}
+              className="j-input h-9 font-russo text-[#FFDB58]" min={0} step={100} />
           </div>
           <div className="space-y-1.5">
             <Label className="text-xs font-russo text-white/50 uppercase tracking-wider">Question Text</Label>
