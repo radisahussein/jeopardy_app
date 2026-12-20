@@ -275,6 +275,10 @@ export type Database = {
         Args: { p_session_id: string; p_team_id: string; p_is_correct: boolean };
         Returns: number;
       };
+      import_game: {
+        Args: { p_game_id: string; p_data: Json };
+        Returns: undefined;
+      };
       board: {
         Args: { p_session_id: string };
         Returns: Board | null;

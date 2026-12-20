@@ -3,7 +3,9 @@
 import { useState, useRef } from "react";
 import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
-import { GameWithRounds, Round, Category, Question } from "@/lib/types";
+import { GameWithRounds, Round, Category, Question, Json } from "@/lib/types";
+import { sortGame } from "@/lib/game-utils";
+import { ImportData, validateImportData } from "@/lib/game-import";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -20,54 +22,6 @@ const TEAM_COLORS = [
   "#EF4444", "#F97316", "#EAB308", "#22C55E",
   "#3B82F6", "#8B5CF6", "#EC4899", "#06B6D4",
 ];
-
-// ── JSON import types ──────────────────────────────────────────
-interface ImportQuestion {
-  text: string;
-  answer?: string;
-  points: number;
-  is_double?: boolean;
-  double_type?: "wagerable" | "static_max";
-  double_max_wager?: number;
-}
-interface ImportCategory { name: string; questions: ImportQuestion[] }
-interface ImportRound { name: string; categories: ImportCategory[] }
-interface ImportFinalJeopardy { category: string; text: string; answer: string }
-interface ImportData { rounds: ImportRound[]; final_jeopardy?: ImportFinalJeopardy }
-
-function validateImportData(raw: unknown): ImportData {
-  if (!raw || typeof raw !== "object") throw new Error("Invalid JSON: expected an object");
-  const obj = raw as Record<string, unknown>;
-  if (!Array.isArray(obj.rounds)) throw new Error("JSON must have a top-level \"rounds\" array");
-  if (obj.rounds.length === 0) throw new Error("\"rounds\" array is empty");
-
-  for (let ri = 0; ri < obj.rounds.length; ri++) {
-    const r = obj.rounds[ri] as Record<string, unknown>;
-    if (!r.name || typeof r.name !== "string") throw new Error(`rounds[${ri}] missing \"name\"`);
-    if (!Array.isArray(r.categories)) throw new Error(`rounds[${ri}] missing \"categories\" array`);
-
-    for (let ci = 0; ci < (r.categories as unknown[]).length; ci++) {
-      const c = (r.categories as Record<string, unknown>[])[ci];
-      if (!c.name || typeof c.name !== "string") throw new Error(`rounds[${ri}].categories[${ci}] missing \"name\"`);
-      if (!Array.isArray(c.questions)) throw new Error(`rounds[${ri}].categories[${ci}] missing \"questions\" array`);
-
-      for (let qi = 0; qi < (c.questions as unknown[]).length; qi++) {
-        const q = (c.questions as Record<string, unknown>[])[qi];
-        if (typeof q.text !== "string" || !q.text) throw new Error(`rounds[${ri}].categories[${ci}].questions[${qi}] missing \"text\"`);
-        if (typeof q.points !== "number" || q.points < 0) throw new Error(`rounds[${ri}].categories[${ci}].questions[${qi}] needs numeric \"points\" >= 0`);
-      }
-    }
-  }
-
-  if (obj.final_jeopardy !== undefined && obj.final_jeopardy !== null) {
-    const fj = obj.final_jeopardy as Record<string, unknown>;
-    if (typeof fj.category !== "string" || !fj.category) throw new Error("final_jeopardy.category must be a non-empty string");
-    if (typeof fj.text !== "string" || !fj.text) throw new Error("final_jeopardy.text must be a non-empty string");
-    if (typeof fj.answer !== "string" || !fj.answer) throw new Error("final_jeopardy.answer must be a non-empty string");
-  }
-
-  return obj as unknown as ImportData;
-}
 
 type Props = { game: GameWithRounds };
 
@@ -386,89 +340,24 @@ export default function GameEditor({ game: initialGame }: Props) {
 
   async function executeJsonImport(data: ImportData) {
     setImportingJson(true);
-    try {
-      const currentRoundCount = game.rounds.length;
-      const newRounds: (Round & { categories: (Category & { questions: Question[] })[] })[] = [];
+    // One call, one transaction: a file that fails halfway leaves the game as it was.
+    const { error } = await supabase.rpc("import_game", { p_game_id: game.id, p_data: data as unknown as Json });
+    const { data: rounds } = error
+      ? { data: null }
+      : await supabase.from("rounds").select("*, categories(*, questions(*))").eq("game_id", game.id)
+          .returns<GameWithRounds["rounds"]>();
+    setImportingJson(false);
+    if (!rounds) { toast.error(error?.message ?? "Import failed"); return; }
 
-      for (let ri = 0; ri < data.rounds.length; ri++) {
-        const ir = data.rounds[ri];
-        const { data: round, error: roundError } = await supabase
-          .from("rounds")
-          .insert({ game_id: game.id, name: ir.name, order: currentRoundCount + ri })
-          .select()
-          .single();
+    const imported = sortGame({ ...game, rounds, final_jeopardy_question: data.final_jeopardy ?? game.final_jeopardy_question });
+    setGame(imported);
+    if (!selectedRoundId) setSelectedRoundId(imported.rounds[0]?.id ?? null);
+    setJsonConfirmData(null);
 
-        if (roundError || !round) throw roundError ?? new Error("Failed to create round");
-
-        // Batch insert all categories for this round
-        const { data: insertedCats, error: catsBatchError } = await supabase
-          .from("categories")
-          .insert(ir.categories.map((ic, ci) => ({ round_id: round.id, name: ic.name, order: ci })))
-          .select();
-
-        if (catsBatchError || !insertedCats) throw catsBatchError ?? new Error("Failed to create categories");
-
-        const sortedCats = [...insertedCats].sort((a, b) => a.order - b.order);
-        const newCats: (Category & { questions: Question[] })[] = [];
-
-        for (let ci = 0; ci < ir.categories.length; ci++) {
-          const cat = sortedCats[ci];
-          const ic = ir.categories[ci];
-
-          if (ic.questions.length === 0) {
-            newCats.push({ ...cat, questions: [] });
-            continue;
-          }
-
-          // Batch insert all questions for this category
-          const { data: insertedQs, error: qsBatchError } = await supabase
-            .from("questions")
-            .insert(ic.questions.map((iq, qi) => ({
-              category_id: cat.id,
-              text: iq.text,
-              answer: iq.answer ?? "",
-              points: iq.points,
-              order: qi,
-              is_double: iq.is_double ?? false,
-              double_type: iq.is_double ? (iq.double_type ?? "wagerable") : null,
-              double_max_wager: iq.is_double && iq.double_type === "static_max" ? (iq.double_max_wager ?? null) : null,
-              is_final_jeopardy: false,
-            })))
-            .select();
-
-          if (qsBatchError || !insertedQs) throw qsBatchError ?? new Error("Failed to create questions");
-
-          const questions = [...insertedQs].sort((a, b) => a.order - b.order) as Question[];
-          newCats.push({ ...cat, questions });
-        }
-
-        newRounds.push({ ...round, categories: newCats });
-      }
-
-      // Import final_jeopardy if present
-      if (data.final_jeopardy) {
-        await supabase
-          .from("games")
-          .update({ final_jeopardy_question: data.final_jeopardy })
-          .eq("id", game.id);
-        setGame((g) => ({ ...g, final_jeopardy_question: data.final_jeopardy ?? null }));
-      }
-
-      setGame((g) => ({ ...g, rounds: [...g.rounds, ...newRounds] }));
-      if (newRounds.length > 0 && !selectedRoundId) setSelectedRoundId(newRounds[0].id);
-      if (newRounds.length > 0 && game.rounds.length === 0) setSelectedRoundId(newRounds[0].id);
-
-      setJsonConfirmData(null);
-
-      const totalCats = data.rounds.reduce((s, r) => s + r.categories.length, 0);
-      const totalQs = data.rounds.reduce((s, r) => s + r.categories.reduce((ss, c) => ss + c.questions.length, 0), 0);
-      const fjNote = data.final_jeopardy ? " + Final Jeopardy" : "";
-      toast.success(`Imported ${data.rounds.length} round(s), ${totalCats} categories, ${totalQs} questions${fjNote}`);
-    } catch (err) {
-      toast.error(err instanceof Error ? err.message : "Import failed");
-    } finally {
-      setImportingJson(false);
-    }
+    const totalCats = data.rounds.reduce((s, r) => s + r.categories.length, 0);
+    const totalQs = data.rounds.reduce((s, r) => s + r.categories.reduce((ss, c) => ss + c.questions.length, 0), 0);
+    const fjNote = data.final_jeopardy ? " + Final Jeopardy" : "";
+    toast.success(`Imported ${data.rounds.length} round(s), ${totalCats} categories, ${totalQs} questions${fjNote}`);
   }
 
   // ── Render ──────────────────────────────────────────────────
