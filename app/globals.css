@@ -99,21 +99,6 @@
   text-shadow: 0 0 20px rgba(255,219,88,0.6), 0 0 40px rgba(255,219,88,0.3);
 }
 
-/* Score pop animation */
-@keyframes score-pop {
-  0% { transform: scale(1); }
-  50% { transform: scale(1.15); }
-  100% { transform: scale(1); }
-}
-.score-pop { animation: score-pop 0.35s cubic-bezier(0.34, 1.56, 0.64, 1); }
-
-/* Double flash */
-@keyframes double-flash {
-  0%, 100% { background-color: #0A0A3E; }
-  50% { background-color: #FFDB58; }
-}
-.double-flash { animation: double-flash 0.5s ease-in-out 3; }
-
 /* Dark card styles */
 .j-card {
   background: #0F1050;
@@ -136,20 +121,6 @@
   box-shadow: 0 0 20px rgba(255,219,88,0.4);
 }
 
-/* Navy button */
-.btn-navy {
-  background: #0A0A3E;
-  color: white;
-  border: 1px solid rgba(255,255,255,0.15);
-  font-family: var(--font-chakra), sans-serif;
-  font-weight: 600;
-  transition: all 0.15s;
-}
-.btn-navy:hover {
-  background: #0F0F52;
-  border-color: rgba(255,219,88,0.3);
-}
-
 /* Dark input */
 .j-input {
   background: rgba(255,255,255,0.06) !important;
@@ -161,18 +132,3 @@
   box-shadow: 0 0 0 2px rgba(255,219,88,0.15) !important;
 }
 .j-input::placeholder { color: rgba(255,255,255,0.3) !important; }
-
-/* Scanline overlay for board (optional retro touch) */
-.scanlines::after {
-  content: '';
-  position: absolute;
-  inset: 0;
-  background: repeating-linear-gradient(
-    transparent,
-    transparent 2px,
-    rgba(0,0,0,0.08) 2px,
-    rgba(0,0,0,0.08) 4px
-  );
-  pointer-events: none;
-  z-index: 1;
-}
