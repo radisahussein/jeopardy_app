@@ -340,11 +340,6 @@ export type GameWithRounds = Game & {
   teams: Team[];
 };
 
-export type SessionWithDetails = GameSession & {
-  game: Game;
-  session_teams: (SessionTeam & { team: Team })[];
-};
-
 // What the public board may show of a session, as supabase/migrations/007_public_board.sql builds it.
 export type Board = {
   title: string;

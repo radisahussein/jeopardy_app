@@ -1,12 +1,4 @@
-import type { BoardState, GameWithRounds, Question } from "@/lib/types";
-
-export function getInitialBoardState(): BoardState {
-  return {
-    screen: "board",
-    revealed_questions: [],
-    active_question: null,
-  };
-}
+import type { GameWithRounds, Question } from "@/lib/types";
 
 export function calcPointsDelta(
   question: Question,
@@ -43,10 +35,6 @@ export function clampFinalWager(wager: number, score: number): number {
 export function formatDollars(amount: number): string {
   if (amount < 0) return `-$${Math.abs(amount).toLocaleString()}`;
   return `$${amount.toLocaleString()}`;
-}
-
-export function isQuestionRevealed(boardState: BoardState, questionId: string): boolean {
-  return boardState.revealed_questions.includes(questionId);
 }
 
 export function findQuestion(game: GameWithRounds, questionId: string): Question | undefined {
