@@ -1,4 +1,4 @@
-import { BoardState, GameWithRounds, Question } from "@/lib/types";
+import type { BoardState, GameWithRounds, Question } from "@/lib/types";
 
 export function getInitialBoardState(): BoardState {
   return {
