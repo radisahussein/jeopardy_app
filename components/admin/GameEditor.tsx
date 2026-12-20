@@ -300,7 +300,12 @@ export default function GameEditor({ game: initialGame }: Props) {
       if (error || !session) throw error ?? new Error("Failed to create session");
 
       const teamRows = game.teams.map((t) => ({ session_id: session.id, team_id: t.id, score: 0 }));
-      await supabase.from("session_teams").insert(teamRows);
+      const { error: teamsError } = await supabase.from("session_teams").insert(teamRows);
+      if (teamsError) {
+        // A session without teams cannot be scored; do not leave it behind.
+        await supabase.from("game_sessions").delete().eq("id", session.id);
+        throw teamsError;
+      }
 
       const origin = window.location.origin;
       const runUrl = `${origin}/admin/games/${game.id}/run/${session.id}`;
