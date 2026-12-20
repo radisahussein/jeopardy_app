@@ -23,6 +23,7 @@ export default async function SessionStatsPage({
     .from("game_sessions")
     .select("*")
     .eq("id", sessionId)
+    .eq("game_id", gameId)
     .single();
   const session = rawSession as unknown as { id: string; game_id: string; started_at: string; ended_at: string | null } | null;
 
