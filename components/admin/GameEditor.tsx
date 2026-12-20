@@ -187,7 +187,6 @@ export default function GameEditor({ game: initialGame }: Props) {
         is_double: q.is_double,
         double_type: q.is_double ? q.double_type : null,
         double_max_wager: q.is_double && q.double_type === "static_max" ? q.double_max_wager : null,
-        is_final_jeopardy: q.is_final_jeopardy,
         image_url: q.image_url ?? null,
       })
       .eq("id", q.id);

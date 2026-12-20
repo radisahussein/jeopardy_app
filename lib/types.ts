@@ -99,7 +99,6 @@ export type Database = {
           is_double: boolean;
           double_type: "wagerable" | "static_max" | null;
           double_max_wager: number | null;
-          is_final_jeopardy: boolean;
           image_url: string | null;
           created_at: string;
         };
@@ -113,7 +112,6 @@ export type Database = {
           is_double?: boolean;
           double_type?: "wagerable" | "static_max" | null;
           double_max_wager?: number | null;
-          is_final_jeopardy?: boolean;
           image_url?: string | null;
         };
         Update: {
@@ -126,7 +124,6 @@ export type Database = {
           is_double?: boolean;
           double_type?: "wagerable" | "static_max" | null;
           double_max_wager?: number | null;
-          is_final_jeopardy?: boolean;
           image_url?: string | null;
         };
         Relationships: [];
