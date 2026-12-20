@@ -4,7 +4,7 @@ import { formatDollars } from "@/lib/game-utils";
 import { formatDistanceToNow } from "@/lib/date-utils";
 import Link from "next/link";
 import { Button } from "@/components/ui/button";
-import { ArrowLeft, CheckCircle2, XCircle, Trophy } from "lucide-react";
+import { ArrowLeft, CheckCircle2, XCircle, Trophy, Star } from "lucide-react";
 import { SessionTeamWithTeam, Team, QuestionAttempt, Question } from "@/lib/types";
 
 type AttemptWithQuestion = QuestionAttempt & { question: Question | null };
@@ -52,6 +52,11 @@ export default async function SessionStatsPage({
     .order("attempted_at", { ascending: true })
     .returns<AttemptWithQuestion[]>();
 
+  const { data: finals } = await supabase
+    .from("final_jeopardy_submissions")
+    .select("team_id, wager_amount, is_correct")
+    .eq("session_id", sessionId);
+
   const teamStats = (sessionTeams ?? []).map((st) => {
     const teamAttempts = (attempts ?? []).filter((a) => a.answering_team_id === st.team_id);
     const correct = teamAttempts.filter((a) => a.is_correct).length;
@@ -67,7 +72,9 @@ export default async function SessionStatsPage({
       else tierMap[pts].wrong++;
     });
 
-    return { ...st, correct, wrong, earned, lost, tierMap };
+    const final = finals?.find((f) => f.team_id === st.team_id && f.is_correct !== null);
+
+    return { ...st, correct, wrong, earned, lost, tierMap, final };
   });
 
   const winner = teamStats[0];
@@ -101,7 +108,7 @@ export default async function SessionStatsPage({
       {/* Summary strip */}
       <div className="grid grid-cols-4 gap-3">
         {[
-          { value: attempts?.length ?? 0, label: "Questions Answered", color: "text-white" },
+          { value: attempts?.length ?? 0, label: "Attempts", color: "text-white" },
           { value: attempts?.filter((a) => a.is_correct).length ?? 0, label: "Correct", color: "text-[#228B22]" },
           { value: attempts?.filter((a) => !a.is_correct).length ?? 0, label: "Wrong", color: "text-[#E0115F]" },
         ].map((s) => (
@@ -154,6 +161,15 @@ export default async function SessionStatsPage({
                     <span className="text-xs text-[#E0115F]/70 font-chakra">(-{formatDollars(st.lost)})</span>
                   )}
                 </div>
+                {st.final && (
+                  <div className="flex items-center gap-1.5">
+                    <Star className={`w-4 h-4 ${st.final.is_correct ? "text-[#228B22]" : "text-[#E0115F]/70"}`} />
+                    <span className="text-sm text-white/70 font-chakra">Final Jeopardy {st.final.is_correct ? "correct" : "wrong"}</span>
+                    <span className={`text-xs font-chakra ${st.final.is_correct ? "text-[#228B22]/70" : "text-[#E0115F]/70"}`}>
+                      ({st.final.is_correct ? "+" : "-"}{formatDollars(st.final.wager_amount)})
+                    </span>
+                  </div>
+                )}
               </div>
 
               {Object.keys(st.tierMap).length > 0 && (
