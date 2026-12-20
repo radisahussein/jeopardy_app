@@ -269,7 +269,11 @@ export type Database = {
           p_points_delta: number;
           p_wager_amount?: number | null;
         };
-        Returns: void;
+        Returns: number;
+      };
+      judge_final_jeopardy: {
+        Args: { p_session_id: string; p_team_id: string; p_is_correct: boolean };
+        Returns: number;
       };
       board: {
         Args: { p_session_id: string };

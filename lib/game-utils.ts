@@ -35,6 +35,11 @@ export function getMaxWager(
   return Math.max(currentScore, 5);
 }
 
+// A Final Jeopardy wager runs from 0 to the team's score; a team at or below 0 can only wager 0.
+export function clampFinalWager(wager: number, score: number): number {
+  return Math.min(Math.max(wager, 0), Math.max(score, 0));
+}
+
 export function formatDollars(amount: number): string {
   if (amount < 0) return `-$${Math.abs(amount).toLocaleString()}`;
   return `$${amount.toLocaleString()}`;

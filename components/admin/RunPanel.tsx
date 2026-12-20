@@ -6,7 +6,7 @@ import { GameWithRounds, GameSession, SessionTeamWithTeam, Question, BoardState,
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { toast } from "sonner";
-import { formatDollars, calcPointsDelta, getMaxWager, findQuestion } from "@/lib/game-utils";
+import { formatDollars, calcPointsDelta, getMaxWager, clampFinalWager, findQuestion } from "@/lib/game-utils";
 import {
   ExternalLink, CheckCircle2, XCircle, ChevronRight,
   ChevronLeft, Square, Trophy, Star, Flag, MinusCircle,
@@ -28,18 +28,20 @@ export default function RunPanel({ session: initialSession, game, initialSession
   const [selectedPickerTeamId, setSelectedPickerTeamId] = useState<string | null>(null);
   const [currentGuesserTeamId, setCurrentGuesserTeamId] = useState<string | null>(null);
   const [finalWagers, setFinalWagers] = useState<Record<string, number>>({});
-  const [endingGame, setEndingGame] = useState(false);
+  const [finalVerdicts, setFinalVerdicts] = useState<Record<string, boolean>>({});
+  const [busy, setBusy] = useState(false);
 
-  // Hydrate finalWagers from DB when entering/resuming final jeopardy
+  // Hydrate finalWagers and verdicts from DB when entering/resuming final jeopardy
   useEffect(() => {
     if (session.status !== "final_jeopardy") return;
     supabase
       .from("final_jeopardy_submissions")
-      .select("team_id, wager_amount")
+      .select("team_id, wager_amount, is_correct")
       .eq("session_id", session.id)
       .then(({ data }) => {
         if (data && data.length > 0) {
           setFinalWagers(Object.fromEntries(data.map((d) => [d.team_id, d.wager_amount])));
+          setFinalVerdicts(Object.fromEntries(data.filter((d) => d.is_correct !== null).map((d) => [d.team_id, d.is_correct!])));
         }
       });
   // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -52,18 +54,28 @@ export default function RunPanel({ session: initialSession, game, initialSession
     ? findQuestion(game, boardState.active_question.question_id)
     : null;
 
-  async function updateBoardState(newState: Partial<BoardState>) {
-    const merged = { ...boardState, ...newState } as BoardState;
-    const { error } = await supabase
-      .from("game_sessions")
-      .update({ board_state: merged as unknown as Json })
-      .eq("id", session.id);
-
-    if (error) { toast.error("Failed to update board"); return; }
-    setBoardState(merged);
+  // The controls stay disabled until the press before finishes: a double tap on a phone used to score twice.
+  async function run(work: () => Promise<unknown>) {
+    if (busy) return;
+    setBusy(true);
+    try { await work(); } finally { setBusy(false); }
   }
 
-  function selectQuestion(questionId: string) {
+  // The board state and any session fields go in one write, so the TV and the session never disagree.
+  async function update(board: Partial<BoardState>, fields: Partial<Pick<GameSession, "status" | "current_round_id" | "ended_at">> = {}) {
+    const merged = { ...boardState, ...board } as BoardState;
+    const { error } = await supabase
+      .from("game_sessions")
+      .update({ ...fields, board_state: merged as unknown as Json })
+      .eq("id", session.id);
+
+    if (error) { toast.error("Failed to update board"); return false; }
+    setBoardState(merged);
+    setSession((s) => ({ ...s, ...fields }));
+    return true;
+  }
+
+  async function selectQuestion(questionId: string) {
     const q = findQuestion(game, questionId);
     if (!q) return;
 
@@ -76,7 +88,7 @@ export default function RunPanel({ session: initialSession, game, initialSession
     setCurrentGuesserTeamId(null);
     setWagerInput(0);
 
-    updateBoardState({
+    await update({
       screen: q.is_double ? "double_wager" : "question",
       active_question: {
         question_id: questionId,
@@ -100,7 +112,7 @@ export default function RunPanel({ session: initialSession, game, initialSession
     );
     const finalWager = Math.min(Math.max(wagerInput, 5), maxWager);
 
-    await updateBoardState({
+    await update({
       screen: "question",
       active_question: {
         ...boardState.active_question!,
@@ -112,160 +124,60 @@ export default function RunPanel({ session: initialSession, game, initialSession
     });
   }
 
-  // For double questions: single attempt with wager
-  async function judgeDoubleAnswer(isCorrect: boolean) {
-    if (!activeQuestion || !boardState.active_question) return;
-    const pickerId = selectedPickerTeamId ?? boardState.active_question.picking_team_id;
-    if (!pickerId) { toast.error("Select who picked first"); return; }
+  // A double gets one answer from the team that picked it; a regular question stays open after a wrong answer.
+  async function judge(teamId: string, isCorrect: boolean) {
+    const aq = boardState.active_question;
+    if (!activeQuestion || !aq) return;
 
-    const wagerAmount = boardState.active_question.wager_amount;
-    const delta = calcPointsDelta(activeQuestion, isCorrect, wagerAmount, game.wrong_answer_penalty);
-    const currentScore = sessionTeams.find((st) => st.team_id === pickerId)?.score ?? 0;
-    const newScore = currentScore + delta;
-
-    const { error } = await supabase.rpc("update_score_and_log_attempt", {
+    const delta = calcPointsDelta(activeQuestion, isCorrect, aq.wager_amount, game.wrong_answer_penalty);
+    const { data: score, error } = await supabase.rpc("update_score_and_log_attempt", {
       p_session_id: session.id,
       p_question_id: activeQuestion.id,
-      p_picking_team_id: pickerId,
-      p_answering_team_id: pickerId,
+      p_picking_team_id: aq.picking_team_id ?? teamId,
+      p_answering_team_id: teamId,
       p_is_correct: isCorrect,
       p_points_delta: delta,
-      p_wager_amount: wagerAmount,
+      p_wager_amount: aq.wager_amount,
     });
     if (error) { toast.error("Failed to record answer"); return; }
 
+    // A database without the newer score function returns nothing; the local sum is right for it.
     setSessionTeams((prev) =>
-      prev.map((st) => st.team_id === pickerId ? { ...st, score: newScore } : st)
+      prev.map((st) => st.team_id === teamId ? { ...st, score: score ?? st.score + delta } : st)
     );
 
     const eventId = Date.now().toString();
-    const newRevealed = [...boardState.revealed_questions, activeQuestion.id];
+    const attempts = [...(aq.attempts ?? []), { team_id: teamId, correct: isCorrect }];
+    const scoreEvent = delta !== 0 ? { team_id: teamId, delta, event_id: eventId } : null;
+    const resolved = isCorrect || activeQuestion.is_double;
 
-    await updateBoardState({
-      screen: "question",
-      revealed_questions: newRevealed,
-      active_question: {
-        ...boardState.active_question,
-        phase: "resolved",
-        resolved_correct: isCorrect,
-        answering_team_id: pickerId,
-        score_delta_event: { team_id: pickerId, delta, event_id: eventId },
-        attempts: [{ team_id: pickerId, correct: isCorrect }],
-      },
-    });
-
-    setSelectedPickerTeamId(null);
-    setWagerInput(0);
-    toast.success(isCorrect
-      ? `+${formatDollars(delta)} for ${game.teams.find((t) => t.id === pickerId)?.name}`
-      : `${formatDollars(delta)} for ${game.teams.find((t) => t.id === pickerId)?.name}`
-    );
-  }
-
-  // For regular questions: mark wrong, stay on question for more guesses
-  async function judgeIncorrect(answerTeamId: string) {
-    if (!activeQuestion || !boardState.active_question) return;
-
-    const delta = game.wrong_answer_penalty ? -activeQuestion.points : 0;
-    const currentScore = sessionTeams.find((st) => st.team_id === answerTeamId)?.score ?? 0;
-    const newScore = currentScore + delta;
-
-    const { error } = await supabase.rpc("update_score_and_log_attempt", {
-      p_session_id: session.id,
-      p_question_id: activeQuestion.id,
-      p_picking_team_id: answerTeamId,
-      p_answering_team_id: answerTeamId,
-      p_is_correct: false,
-      p_points_delta: delta,
-      p_wager_amount: null,
-    });
-    if (error) { toast.error("Failed to record answer"); return; }
-
-    if (delta !== 0) {
-      setSessionTeams((prev) =>
-        prev.map((st) => st.team_id === answerTeamId ? { ...st, score: newScore } : st)
-      );
-    }
-
-    const flashEventId = Date.now().toString();
-    const newAttempts = [
-      ...(boardState.active_question.attempts ?? []),
-      { team_id: answerTeamId, correct: false },
-    ];
-
-    await updateBoardState({
-      active_question: {
-        ...boardState.active_question,
-        phase: "showing",
-        attempts: newAttempts,
-        last_incorrect_event: flashEventId,
-        last_incorrect_team_id: answerTeamId,
-        score_delta_event: delta !== 0
-          ? { team_id: answerTeamId, delta, event_id: flashEventId }
-          : null,
-      },
-    });
+    await update(resolved
+      ? {
+          screen: "question",
+          revealed_questions: [...boardState.revealed_questions, activeQuestion.id],
+          active_question: {
+            ...aq, phase: "resolved", resolved_correct: isCorrect, answering_team_id: teamId, attempts,
+            score_delta_event: scoreEvent,
+          },
+        }
+      : {
+          active_question: {
+            ...aq, phase: "showing", attempts,
+            last_incorrect_event: eventId, last_incorrect_team_id: teamId, score_delta_event: scoreEvent,
+          },
+        });
 
     setCurrentGuesserTeamId(null);
-    const teamName = game.teams.find((t) => t.id === answerTeamId)?.name ?? "Team";
-    toast.error(delta !== 0
-      ? `${teamName} wrong — ${formatDollars(Math.abs(delta))} deducted`
-      : `${teamName} wrong`
-    );
-  }
-
-  // For regular questions: mark correct, resolve
-  async function judgeCorrect(answerTeamId: string) {
-    if (!activeQuestion || !boardState.active_question) return;
-
-    const delta = activeQuestion.points;
-    const currentScore = sessionTeams.find((st) => st.team_id === answerTeamId)?.score ?? 0;
-    const newScore = currentScore + delta;
-
-    const { error } = await supabase.rpc("update_score_and_log_attempt", {
-      p_session_id: session.id,
-      p_question_id: activeQuestion.id,
-      p_picking_team_id: answerTeamId,
-      p_answering_team_id: answerTeamId,
-      p_is_correct: true,
-      p_points_delta: delta,
-      p_wager_amount: null,
-    });
-    if (error) { toast.error("Failed to record answer"); return; }
-
-    setSessionTeams((prev) =>
-      prev.map((st) => st.team_id === answerTeamId ? { ...st, score: newScore } : st)
-    );
-
-    const eventId = Date.now().toString();
-    const newAttempts = [
-      ...(boardState.active_question.attempts ?? []),
-      { team_id: answerTeamId, correct: true },
-    ];
-    const newRevealed = [...boardState.revealed_questions, activeQuestion.id];
-
-    await updateBoardState({
-      screen: "question",
-      revealed_questions: newRevealed,
-      active_question: {
-        ...boardState.active_question,
-        phase: "resolved",
-        resolved_correct: true,
-        answering_team_id: answerTeamId,
-        attempts: newAttempts,
-        score_delta_event: { team_id: answerTeamId, delta, event_id: eventId },
-      },
-    });
-
-    setCurrentGuesserTeamId(null);
-    toast.success(`+${formatDollars(delta)} for ${game.teams.find((t) => t.id === answerTeamId)?.name}`);
+    const teamName = game.teams.find((t) => t.id === teamId)?.name ?? "Team";
+    if (isCorrect) toast.success(`+${formatDollars(delta)} for ${teamName}`);
+    else toast.error(delta !== 0 ? `${teamName} wrong — ${formatDollars(Math.abs(delta))} deducted` : `${teamName} wrong`);
   }
 
   // Skip — no one answered, show answer without verdict
   async function skipQuestion() {
     if (!activeQuestion || !boardState.active_question) return;
     const newRevealed = [...boardState.revealed_questions, activeQuestion.id];
-    await updateBoardState({
+    await update({
       screen: "question",
       revealed_questions: newRevealed,
       active_question: {
@@ -277,14 +189,11 @@ export default function RunPanel({ session: initialSession, game, initialSession
   }
 
   async function dismissResult() {
-    await updateBoardState({
-      screen: "board",
-      active_question: null,
-    });
+    await update({ screen: "board", active_question: null });
   }
 
   async function cancelQuestion() {
-    await updateBoardState({ screen: "board", active_question: null });
+    await update({ screen: "board", active_question: null });
     setSelectedPickerTeamId(null);
     setCurrentGuesserTeamId(null);
     setWagerInput(0);
@@ -295,70 +204,47 @@ export default function RunPanel({ session: initialSession, game, initialSession
     if (newIdx < 0 || newIdx >= game.rounds.length) return;
 
     const newRound = game.rounds[newIdx];
-    await supabase.from("game_sessions").update({ current_round_id: newRound.id }).eq("id", session.id);
-    setSession((s) => ({ ...s, current_round_id: newRound.id }));
-    await updateBoardState({ screen: "board", active_question: null });
-    toast.success(`Switched to ${newRound.name}`);
+    if (await update({ screen: "board", active_question: null }, { current_round_id: newRound.id })) {
+      toast.success(`Switched to ${newRound.name}`);
+    }
   }
 
   async function startFinalJeopardy() {
-    await supabase.from("game_sessions").update({ status: "final_jeopardy" }).eq("id", session.id);
-    await updateBoardState({ screen: "final_wager", active_question: null });
-    setSession((s) => ({ ...s, status: "final_jeopardy" }));
+    await update({ screen: "final_wager", active_question: null }, { status: "final_jeopardy" });
   }
 
   async function submitFinalJeopardy() {
-    for (const [teamId, wager] of Object.entries(finalWagers)) {
-      await supabase.from("final_jeopardy_submissions").upsert({
-        session_id: session.id,
-        team_id: teamId,
-        wager_amount: wager,
-      });
-    }
-    await updateBoardState({ screen: "final_question" });
-    toast.success("Wagers submitted. Show the question!");
+    const rows = sessionTeams.map((st) => ({
+      session_id: session.id,
+      team_id: st.team_id,
+      wager_amount: clampFinalWager(finalWagers[st.team_id] ?? 0, st.score),
+    }));
+    const { error } = await supabase
+      .from("final_jeopardy_submissions")
+      .upsert(rows, { onConflict: "session_id,team_id" });
+    if (error) { toast.error("Failed to save wagers"); return; }
+
+    setFinalWagers(Object.fromEntries(rows.map((r) => [r.team_id, r.wager_amount])));
+    if (await update({ screen: "final_question" })) toast.success("Wagers submitted. Show the question!");
   }
 
   async function judgeFinalJeopardy(teamId: string, isCorrect: boolean) {
-    const wager = finalWagers[teamId] ?? 0;
-    const delta = isCorrect ? wager : -wager;
-    const currentScore = sessionTeams.find((st) => st.team_id === teamId)?.score ?? 0;
-    const newScore = currentScore + delta;
-
-    await supabase.from("final_jeopardy_submissions").upsert({
-      session_id: session.id,
-      team_id: teamId,
-      wager_amount: wager,
-      is_correct: isCorrect,
+    const { data: score, error } = await supabase.rpc("judge_final_jeopardy", {
+      p_session_id: session.id,
+      p_team_id: teamId,
+      p_is_correct: isCorrect,
     });
+    if (error) { toast.error(error.message); return; }
 
-    await supabase
-      .from("session_teams")
-      .update({ score: newScore })
-      .eq("session_id", session.id)
-      .eq("team_id", teamId);
-
-    setSessionTeams((prev) =>
-      prev.map((st) => st.team_id === teamId ? { ...st, score: newScore } : st)
-    );
-
+    setSessionTeams((prev) => prev.map((st) => st.team_id === teamId ? { ...st, score } : st));
+    setFinalVerdicts((v) => ({ ...v, [teamId]: isCorrect }));
+    const wager = finalWagers[teamId] ?? 0;
     toast.success(isCorrect ? `Correct! +$${wager}` : `Wrong! -$${wager}`);
   }
 
   async function endGame() {
-    setEndingGame(true);
-    try {
-      await supabase
-        .from("game_sessions")
-        .update({ status: "completed", ended_at: new Date().toISOString() })
-        .eq("id", session.id);
-
-      await updateBoardState({ screen: "leaderboard" });
+    if (await update({ screen: "leaderboard" }, { status: "completed", ended_at: new Date().toISOString() })) {
       toast.success("Game ended! Leaderboard is shown.");
-    } catch {
-      toast.error("Failed to end game");
-    } finally {
-      setEndingGame(false);
     }
   }
 
@@ -395,6 +281,7 @@ export default function RunPanel({ session: initialSession, game, initialSession
       </div>
 
       {/* Main control area */}
+      <fieldset disabled={busy} className="min-w-0">
       {session.status === "completed" ? (
         <div className="j-card p-6 text-center border-[#228B22]/20">
           <Trophy className="w-8 h-8 text-[#228B22] mx-auto mb-2" />
@@ -413,11 +300,12 @@ export default function RunPanel({ session: initialSession, game, initialSession
           boardState={boardState}
           finalWagers={finalWagers}
           setFinalWagers={setFinalWagers}
-          onSubmitWagers={submitFinalJeopardy}
-          onJudge={judgeFinalJeopardy}
-          onReveal={() => updateBoardState({ screen: "final_reveal" })}
-          onEnd={endGame}
+          onSubmitWagers={() => run(submitFinalJeopardy)}
+          onJudge={(teamId, isCorrect) => run(() => judgeFinalJeopardy(teamId, isCorrect))}
+          onReveal={() => run(() => update({ screen: "final_reveal" }))}
+          onEnd={() => run(endGame)}
           finalQuestion={game.final_jeopardy_question ?? null}
+          finalVerdicts={finalVerdicts}
         />
       ) : boardState.active_question ? (
         <ActiveQuestionPanel
@@ -431,13 +319,11 @@ export default function RunPanel({ session: initialSession, game, initialSession
           setCurrentGuesserTeamId={setCurrentGuesserTeamId}
           wagerInput={wagerInput}
           setWagerInput={setWagerInput}
-          onConfirmWager={confirmWager}
-          onJudgeDouble={judgeDoubleAnswer}
-          onJudgeCorrect={judgeCorrect}
-          onJudgeIncorrect={judgeIncorrect}
-          onSkip={skipQuestion}
-          onCancel={cancelQuestion}
-          onDismissResult={dismissResult}
+          onConfirmWager={() => run(confirmWager)}
+          onJudge={(teamId, isCorrect) => run(() => judge(teamId, isCorrect))}
+          onSkip={() => run(skipQuestion)}
+          onCancel={() => run(cancelQuestion)}
+          onDismissResult={() => run(dismissResult)}
         />
       ) : (
         <IdlePanel
@@ -445,14 +331,14 @@ export default function RunPanel({ session: initialSession, game, initialSession
           currentRound={currentRound}
           boardState={boardState}
           roundIdx={currentRoundIdx}
-          onSelectQuestion={selectQuestion}
-          onNextRound={() => changeRound("next")}
-          onPrevRound={() => changeRound("prev")}
-          onStartFinal={game.final_jeopardy_enabled ? startFinalJeopardy : undefined}
-          onEndGame={endGame}
-          endingGame={endingGame}
+          onSelectQuestion={(id) => run(() => selectQuestion(id))}
+          onNextRound={() => run(() => changeRound("next"))}
+          onPrevRound={() => run(() => changeRound("prev"))}
+          onStartFinal={game.final_jeopardy_enabled && game.final_jeopardy_question ? () => run(startFinalJeopardy) : undefined}
+          onEndGame={() => run(endGame)}
         />
       )}
+      </fieldset>
     </div>
   );
 }
@@ -461,7 +347,7 @@ export default function RunPanel({ session: initialSession, game, initialSession
 
 function IdlePanel({
   game, currentRound, boardState, roundIdx,
-  onSelectQuestion, onNextRound, onPrevRound, onStartFinal, onEndGame, endingGame,
+  onSelectQuestion, onNextRound, onPrevRound, onStartFinal, onEndGame,
 }: {
   game: GameWithRounds;
   currentRound: typeof game.rounds[0] | undefined;
@@ -472,7 +358,6 @@ function IdlePanel({
   onPrevRound: () => void;
   onStartFinal?: () => void;
   onEndGame: () => void;
-  endingGame: boolean;
 }) {
   return (
     <div className="space-y-3">
@@ -525,7 +410,7 @@ function IdlePanel({
               Final
             </Button>
           )}
-          <Button variant="ghost" size="sm" onClick={onEndGame} disabled={endingGame}
+          <Button variant="ghost" size="sm" onClick={onEndGame}
             className="gap-1 text-xs font-chakra text-red-400/60 hover:text-red-400 hover:bg-red-500/10 border border-red-500/20 disabled:opacity-20">
             <Flag className="w-3.5 h-3.5" />
             End
@@ -547,7 +432,7 @@ function ActiveQuestionPanel({
   selectedPickerTeamId, setSelectedPickerTeamId,
   currentGuesserTeamId, setCurrentGuesserTeamId,
   wagerInput, setWagerInput,
-  onConfirmWager, onJudgeDouble, onJudgeCorrect, onJudgeIncorrect,
+  onConfirmWager, onJudge,
   onSkip, onCancel, onDismissResult,
 }: {
   game: GameWithRounds;
@@ -561,9 +446,7 @@ function ActiveQuestionPanel({
   wagerInput: number;
   setWagerInput: (n: number) => void;
   onConfirmWager: () => void;
-  onJudgeDouble: (isCorrect: boolean) => void;
-  onJudgeCorrect: (teamId: string) => void;
-  onJudgeIncorrect: (teamId: string) => void;
+  onJudge: (teamId: string, isCorrect: boolean) => void;
   onSkip: () => void;
   onCancel: () => void;
   onDismissResult: () => void;
@@ -572,6 +455,7 @@ function ActiveQuestionPanel({
   const phase = boardState.active_question?.phase;
   const isDouble = question.is_double;
   const attempts = boardState.active_question?.attempts ?? [];
+  const pickerId = boardState.active_question?.picking_team_id;
 
   // Build attempt count per team
   const attemptCounts: Record<string, number> = {};
@@ -716,12 +600,12 @@ function ActiveQuestionPanel({
       <div className="space-y-3">
         {questionCard}
         <div className="grid grid-cols-2 gap-3">
-          <Button onClick={() => onJudgeDouble(true)}
+          <Button onClick={() => pickerId && onJudge(pickerId, true)}
             className="h-16 bg-[#228B22]/20 hover:bg-[#228B22]/30 text-[#228B22] border border-[#228B22]/40 font-russo text-lg uppercase tracking-widest gap-2">
             <CheckCircle2 className="w-5 h-5" />
             Correct
           </Button>
-          <Button onClick={() => onJudgeDouble(false)}
+          <Button onClick={() => pickerId && onJudge(pickerId, false)}
             className="h-16 bg-red-500/20 hover:bg-red-500/30 text-red-400 border border-red-500/40 font-russo text-lg uppercase tracking-widest gap-2">
             <XCircle className="w-5 h-5" />
             Wrong
@@ -785,7 +669,7 @@ function ActiveQuestionPanel({
       {/* Judge buttons */}
       <div className="grid grid-cols-2 gap-3">
         <Button
-          onClick={() => currentGuesserTeamId && onJudgeCorrect(currentGuesserTeamId)}
+          onClick={() => currentGuesserTeamId && onJudge(currentGuesserTeamId, true)}
           disabled={!currentGuesserTeamId}
           className="h-16 bg-[#228B22]/20 hover:bg-[#228B22]/30 text-[#228B22] border border-[#228B22]/40 font-russo text-lg uppercase tracking-widest gap-2 disabled:opacity-30"
         >
@@ -793,7 +677,7 @@ function ActiveQuestionPanel({
           Correct
         </Button>
         <Button
-          onClick={() => currentGuesserTeamId && onJudgeIncorrect(currentGuesserTeamId)}
+          onClick={() => currentGuesserTeamId && onJudge(currentGuesserTeamId, false)}
           disabled={!currentGuesserTeamId}
           className="h-16 bg-red-500/20 hover:bg-red-500/30 text-red-400 border border-red-500/40 font-russo text-lg uppercase tracking-widest gap-2 disabled:opacity-30"
         >
@@ -820,7 +704,7 @@ function ActiveQuestionPanel({
 
 function FinalJeopardyPanel({
   sessionTeams, boardState, finalWagers, setFinalWagers,
-  onSubmitWagers, onJudge, onReveal, onEnd, finalQuestion,
+  onSubmitWagers, onJudge, onReveal, onEnd, finalQuestion, finalVerdicts,
 }: {
   sessionTeams: SessionTeamWithTeam[];
   boardState: BoardState;
@@ -831,6 +715,7 @@ function FinalJeopardyPanel({
   onReveal: () => void;
   onEnd: () => void;
   finalQuestion: { category: string; text: string; answer: string } | null;
+  finalVerdicts: Record<string, boolean>;
 }) {
   const screen = boardState.screen;
 
@@ -904,12 +789,18 @@ function FinalJeopardyPanel({
                   bet {formatDollars(finalWagers[st.team_id] ?? 0)}
                 </span>
               </div>
-              <div className="flex gap-2">
-                <Button size="sm" onClick={() => onJudge(st.team_id, true)}
-                  className="h-8 w-8 p-0 bg-[#228B22]/20 hover:bg-[#228B22]/30 text-[#228B22] border border-[#228B22]/30 text-sm font-russo">✓</Button>
-                <Button size="sm" onClick={() => onJudge(st.team_id, false)}
-                  className="h-8 w-8 p-0 bg-red-500/20 hover:bg-red-500/30 text-red-400 border border-red-500/30 text-sm font-russo">✗</Button>
-              </div>
+              {st.team_id in finalVerdicts ? (
+                <span className={`text-xs font-russo uppercase tracking-wider ${finalVerdicts[st.team_id] ? "text-[#228B22]" : "text-red-400"}`}>
+                  {finalVerdicts[st.team_id] ? "✓ Correct" : "✗ Wrong"}
+                </span>
+              ) : (
+                <div className="flex gap-2">
+                  <Button size="sm" onClick={() => onJudge(st.team_id, true)}
+                    className="h-8 w-8 p-0 bg-[#228B22]/20 hover:bg-[#228B22]/30 text-[#228B22] border border-[#228B22]/30 text-sm font-russo">✓</Button>
+                  <Button size="sm" onClick={() => onJudge(st.team_id, false)}
+                    className="h-8 w-8 p-0 bg-red-500/20 hover:bg-red-500/30 text-red-400 border border-red-500/30 text-sm font-russo">✗</Button>
+                </div>
+              )}
             </div>
           ))}
           <Button onClick={onEnd} className="w-full btn-gold h-10 rounded-lg font-russo uppercase tracking-wider mt-1">
