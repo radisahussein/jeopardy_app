@@ -5,9 +5,8 @@ import { formatDistanceToNow } from "@/lib/date-utils";
 import Link from "next/link";
 import { Button } from "@/components/ui/button";
 import { ArrowLeft, CheckCircle2, XCircle, Trophy } from "lucide-react";
-import { SessionTeam, Team, QuestionAttempt, Question } from "@/lib/types";
+import { SessionTeamWithTeam, Team, QuestionAttempt, Question } from "@/lib/types";
 
-type SessionTeamWithTeam = SessionTeam & { team: Team };
 type AttemptWithQuestion = QuestionAttempt & { question: Question | null };
 
 export default async function SessionStatsPage({
