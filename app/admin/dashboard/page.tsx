@@ -127,7 +127,7 @@ export default async function DashboardPage() {
 
                     {activeSession ? (
                       <Link href={`/admin/games/${game.id}/run/${activeSession.id}`}>
-                        <Button size="sm" className="bg-bg-[#228B22]/15 hover:bg-[#228B22]/25 text-[#228B22] border border-[#228B22]/30 gap-1.5 text-xs font-chakra h-8 px-3">
+                        <Button size="sm" className="bg-[#228B22]/15 hover:bg-[#228B22]/25 text-[#228B22] border border-[#228B22]/30 gap-1.5 text-xs font-chakra h-8 px-3">
                           <Play className="w-3 h-3 fill-[#228B22]" />
                           Resume
                         </Button>
