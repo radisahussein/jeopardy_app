@@ -14,7 +14,6 @@ export type Database = {
           id: string;
           admin_id: string;
           title: string;
-          status: "draft" | "active" | "completed";
           wrong_answer_penalty: boolean;
           final_jeopardy_enabled: boolean;
           final_jeopardy_question: { category: string; text: string; answer: string } | null;
@@ -25,7 +24,6 @@ export type Database = {
           id?: string;
           admin_id: string;
           title: string;
-          status?: "draft" | "active" | "completed";
           wrong_answer_penalty?: boolean;
           final_jeopardy_enabled?: boolean;
           final_jeopardy_question?: { category: string; text: string; answer: string } | null;
@@ -36,7 +34,6 @@ export type Database = {
           id?: string;
           admin_id?: string;
           title?: string;
-          status?: "draft" | "active" | "completed";
           wrong_answer_penalty?: boolean;
           final_jeopardy_enabled?: boolean;
           final_jeopardy_question?: { category: string; text: string; answer: string } | null;

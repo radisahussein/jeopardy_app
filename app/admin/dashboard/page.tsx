@@ -82,7 +82,7 @@ export default async function DashboardPage() {
           <div className="grid gap-3">
             {games.map((game) => {
               const gameSessions = sessions?.filter((s) => s.game_id === game.id) ?? [];
-              const activeSession = gameSessions.find((s) => s.status === "active");
+              const activeSession = gameSessions.find((s) => s.status !== "completed");
 
               return (
                 <div
@@ -96,7 +96,11 @@ export default async function DashboardPage() {
                     <div>
                       <div className="flex items-center gap-2">
                         <span className="font-russo text-white tracking-wider uppercase text-sm">{game.title}</span>
-                        <StatusBadge status={game.status} />
+                        {activeSession && (
+                          <span className="text-[9px] font-chakra font-bold uppercase tracking-widest px-2 py-0.5 rounded-full bg-[#228B22]/15 text-[#228B22] border border-[#228B22]/25">
+                            Live
+                          </span>
+                        )}
                       </div>
                       <div className="flex items-center gap-3 mt-0.5">
                         <span className="text-xs text-white/30 font-chakra">
@@ -158,27 +162,5 @@ export default async function DashboardPage() {
         )}
       </div>
     </div>
-  );
-}
-
-function StatusBadge({ status }: { status: string }) {
-  if (status === "active") {
-    return (
-      <span className="text-[9px] font-chakra font-bold uppercase tracking-widest px-2 py-0.5 rounded-full bg-[#228B22]/15 text-[#228B22] border border-[#228B22]/25">
-        Active
-      </span>
-    );
-  }
-  if (status === "completed") {
-    return (
-      <span className="text-[9px] font-chakra font-bold uppercase tracking-widest px-2 py-0.5 rounded-full bg-white/5 text-white/30 border border-white/10">
-        Done
-      </span>
-    );
-  }
-  return (
-    <span className="text-[9px] font-chakra font-bold uppercase tracking-widest px-2 py-0.5 rounded-full bg-[#FFDB58]/10 text-[#FFDB58]/60 border border-[#FFDB58]/20">
-      Draft
-    </span>
   );
 }
