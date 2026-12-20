@@ -2,7 +2,7 @@
 
 import { useState, useEffect } from "react";
 import { createClient } from "@/lib/supabase/client";
-import { GameWithRounds, GameSession, SessionTeamWithTeam, BoardState, Json } from "@/lib/types";
+import { GameWithRounds, GameSession, SessionTeam, SessionTeamWithTeam, BoardState, Json } from "@/lib/types";
 import { Button } from "@/components/ui/button";
 import { toast } from "sonner";
 import { formatDollars, calcPointsDelta, getMaxWager, clampFinalWager, findQuestion } from "@/lib/game-utils";
@@ -22,7 +22,6 @@ export default function RunPanel({ session: initialSession, game, initialSession
 
   const [session, setSession] = useState(initialSession);
   const [sessionTeams, setSessionTeams] = useState(initialSessionTeams);
-  const [boardState, setBoardState] = useState<BoardState>(initialSession.board_state as BoardState);
   const [finalWagers, setFinalWagers] = useState<Record<string, number>>({});
   const [finalVerdicts, setFinalVerdicts] = useState<Record<string, boolean>>({});
   const [busy, setBusy] = useState(false);
@@ -43,6 +42,42 @@ export default function RunPanel({ session: initialSession, game, initialSession
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [session.status, session.id]);
 
+  // A second device, such as a phone beside a laptop, may run the same session. Following its rows keeps this
+  // panel from writing back a board it no longer shows; reading them again on every (re)subscribe catches up
+  // after a phone wakes from sleep.
+  useEffect(() => {
+    const supabase = createClient();
+    const setScores = (rows: Pick<SessionTeam, "id" | "score">[]) =>
+      setSessionTeams((prev) => prev.map((st) => ({ ...st, score: rows.find((r) => r.id === st.id)?.score ?? st.score })));
+
+    const channel = supabase
+      .channel(`run-${session.id}`)
+      .on(
+        "postgres_changes",
+        { event: "UPDATE", schema: "public", table: "game_sessions", filter: `id=eq.${session.id}` },
+        ({ new: row }) => setSession(row as GameSession)
+      )
+      .on(
+        "postgres_changes",
+        { event: "UPDATE", schema: "public", table: "session_teams", filter: `session_id=eq.${session.id}` },
+        ({ new: row }) => setScores([row as SessionTeam])
+      )
+      .subscribe(async (status) => {
+        if (status !== "SUBSCRIBED") return;
+        const [{ data: row }, { data: scores }] = await Promise.all([
+          supabase.from("game_sessions").select("*").eq("id", session.id).single(),
+          supabase.from("session_teams").select("id, score").eq("session_id", session.id),
+        ]);
+        if (row) setSession(row as unknown as GameSession);
+        if (scores) setScores(scores);
+      });
+
+    return () => {
+      supabase.removeChannel(channel);
+    };
+  }, [session.id]);
+
+  const boardState = session.board_state;
   const currentRound = game.rounds.find((r) => r.id === session.current_round_id) ?? game.rounds[0];
   const currentRoundIdx = game.rounds.findIndex((r) => r.id === currentRound?.id);
 
@@ -66,8 +101,7 @@ export default function RunPanel({ session: initialSession, game, initialSession
       .eq("id", session.id);
 
     if (error) { toast.error("Failed to update board"); return false; }
-    setBoardState(merged);
-    setSession((s) => ({ ...s, ...fields }));
+    setSession((s) => ({ ...s, ...fields, board_state: merged }));
     return true;
   }
 
