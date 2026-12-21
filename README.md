@@ -166,7 +166,7 @@ nothing. `public/jeopardy-template.json` is a full example, also offered as **Do
 | --- | --- |
 | `npm run dev` / `build` / `start` | Next.js development server, production build and server |
 | `npm run lint` | ESLint |
-| `npm test` | Node's test runner over `lib/rules.test.ts`: scoring, wager limits, standings and import validation |
+| `npm test` | Node's test runner over `lib/rules.test.ts`: scoring, wager limits, standings and import validation. Needs Node.js 22.18 or later, which runs TypeScript directly |
 | `npm run db:start` / `db:reset` / `db:stop` | Local Supabase stack: start, rebuild from migrations and seed, stop |
 
 Type-check with `npx tsc --noEmit`.
