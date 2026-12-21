@@ -66,7 +66,7 @@ export default function FinalJeopardyEditor({
           aria-describedby="final-answer-hint"
         />
         <p id="final-answer-hint" className="text-sm text-fg-3">
-          Only you see this, on your phone.
+          Your phone shows it during the clue. The TV shows it when you reveal the answer.
         </p>
       </div>
 

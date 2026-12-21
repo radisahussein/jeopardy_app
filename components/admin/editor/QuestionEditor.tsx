@@ -113,7 +113,7 @@ export default function QuestionEditor({
               aria-describedby={`${id}-answer-hint`}
             />
             <p id={`${id}-answer-hint`} className="text-sm text-fg-3">
-              Only you see this, on your phone.
+              Your phone shows it during the clue. The TV shows it once the clue is over.
             </p>
           </div>
 
