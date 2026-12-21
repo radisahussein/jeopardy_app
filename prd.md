@@ -115,15 +115,17 @@ Offline trivia hosting tool. Admin creates games, hosts live sessions from phone
 
 ## Design Tokens
 
+The full set, with every surface and text step, lives in `app/globals.css`.
+
 | Token | Value |
 |-------|-------|
-| Background | `#060B2C` |
-| Board blue | `#0A0A3E` / `#0F1050` |
-| Accent gold | `#FFDB58` |
-| Correct | `#2E7D32` green |
-| Incorrect | `#E0115F` crimson |
-| Font (board) | Anton / Bebas Neue |
-| Font (UI) | Inter |
+| Stage and page | ink `#060A26` / `#0B1036` |
+| Cards and controls | ink `#111850` / `#18215F` |
+| Accent gold, the only accent (money or live) | `#FFDB58` |
+| Correct | `#4ADE80` text, `#17804A` fill |
+| Incorrect | `#FF6B93` text, `#E0115F` fill |
+| Font (display, uppercase) | Russo One |
+| Font (UI) | Chakra Petch |
 
 ---
 

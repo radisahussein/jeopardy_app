@@ -61,10 +61,10 @@ Next.js 16 App Router · Supabase (Realtime via postgres_changes) · Framer Moti
 - [x] Template at `public/jeopardy-template.json`
 
 ### Session Stats (`/admin/games/[id]/sessions/[sessionId]`)
-- [x] Dark Jeopardy theme (matches rest of admin UI)
-- [x] Per-team breakdown: correct/wrong counts, points earned/lost
-- [x] Point-tier breakdown per team
-- [x] Full question attempt log
+- [x] Winner first, then clues played, answers judged, correct and wrong
+- [x] Team table: rank, score, correct, wrong, Final Jeopardy bet and result
+- [x] Full question log: wrapping clue text, signed points, a header row that stays in view
+- [x] Past games list, so every finished game stays reachable
 
 ---
 
@@ -86,7 +86,7 @@ Next.js 16 App Router · Supabase (Realtime via postgres_changes) · Framer Moti
 - [x] No-op `export const dynamic = "force-dynamic"` removed from client components
 
 ### Correctness
-- [x] Dashboard "Stats" link uses latest session (sessions ordered by `started_at desc`)
+- [x] Dashboard status and actions come from sessions: Live and Resume while one runs, Results for the latest finished one
 - [x] Wager button validation matches actual min ($5), not just `> 0`
 
 ---
