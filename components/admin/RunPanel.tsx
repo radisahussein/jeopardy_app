@@ -107,7 +107,7 @@ export default function RunPanel({ session: initialSession, game, initialSession
     window.scrollTo({ top: 0 });
   }, [step]);
 
-  // Presses wait for the write before them: a double tap on a phone used to score twice.
+  // Presses wait for the write before them, so a double tap on a phone cannot score twice.
   async function run(work: () => Promise<unknown>) {
     if (busy) return;
     setBusy(true);
