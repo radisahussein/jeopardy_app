@@ -1,20 +1,17 @@
 import type { Metadata } from "next";
-import { createClient } from "@/lib/supabase/server";
 import { notFound } from "next/navigation";
 import JeopardyBoard from "@/components/board/JeopardyBoard";
+import { getBoard } from "./get-board";
 
-export const metadata: Metadata = { title: "Board" };
+type Props = { params: Promise<{ sessionId: string }> };
 
-export default async function PlayPage({
-  params,
-}: {
-  params: Promise<{ sessionId: string }>;
-}) {
-  const { sessionId } = await params;
-  const supabase = await createClient();
-  const { data: board } = await supabase.rpc("board", { p_session_id: sessionId });
+export async function generateMetadata({ params }: Props): Promise<Metadata> {
+  const board = await getBoard((await params).sessionId);
+  return { title: board ? `Board · ${board.title}` : "Board not available" };
+}
 
+export default async function PlayPage({ params }: Props) {
+  const board = await getBoard((await params).sessionId);
   if (!board) notFound();
-
   return <JeopardyBoard initialBoard={board} />;
 }
