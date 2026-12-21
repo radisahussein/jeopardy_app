@@ -191,7 +191,27 @@ export default function HomePage() {
       </main>
 
       <footer className="border-t border-line px-4 py-8 text-center text-sm text-fg-3">
-        Jeopardy Host is an independent tool for home trivia nights. It is not affiliated with Jeopardy!
+        <p>
+          Jeopardy Host is an independent tool for home trivia nights. It is not affiliated with Jeopardy!
+        </p>
+        <p className="mt-3">
+          © {new Date().getFullYear()} Radisa Rachmadi ·{" "}
+          <a className="underline hover:text-fg-2" href="mailto:radisahrachmadi@gmail.com">
+            Email
+          </a>{" "}
+          ·{" "}
+          <a className="underline hover:text-fg-2" href="https://github.com/radisahussein" rel="noopener noreferrer">
+            GitHub
+          </a>{" "}
+          ·{" "}
+          <a
+            className="underline hover:text-fg-2"
+            href="https://www.linkedin.com/in/radisarachmadi"
+            rel="noopener noreferrer"
+          >
+            LinkedIn
+          </a>
+        </p>
       </footer>
     </>
   );
