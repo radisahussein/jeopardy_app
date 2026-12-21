@@ -1,15 +1,19 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useEffect, useRef, useState } from "react";
+import Link from "next/link";
+import { Menu } from "@base-ui/react/menu";
+import { ArrowLeft, EllipsisVertical, MonitorPlay, Trophy, WifiOff } from "lucide-react";
+import { toast } from "sonner";
 import { createClient } from "@/lib/supabase/client";
 import { GameWithRounds, GameSession, SessionTeam, SessionTeamWithTeam, BoardState, Json } from "@/lib/types";
-import { Button } from "@/components/ui/button";
-import { toast } from "sonner";
-import { formatDollars, calcPointsDelta, getMaxWager, clampFinalWager, findQuestion } from "@/lib/game-utils";
-import { ExternalLink, Trophy } from "lucide-react";
+import { formatDollars, calcPointsDelta, getMaxWager, findQuestion } from "@/lib/game-utils";
+import { buttonVariants } from "@/components/ui/button";
+import { useConfirm } from "@/components/ui/confirm-dialog";
 import IdlePanel from "./run/IdlePanel";
 import QuestionPanel from "./run/QuestionPanel";
 import FinalJeopardyPanel from "./run/FinalJeopardyPanel";
+import { ActionBar, Swatch } from "./run/parts";
 
 type Props = {
   session: GameSession;
@@ -17,16 +21,21 @@ type Props = {
   initialSessionTeams: SessionTeamWithTeam[];
 };
 
+const SAVE_FAILED = "Couldn't save that. Check the connection and try again.";
+
 export default function RunPanel({ session: initialSession, game, initialSessionTeams }: Props) {
   const supabase = createClient();
+  const [confirm, confirmDialog] = useConfirm();
 
   const [session, setSession] = useState(initialSession);
   const [sessionTeams, setSessionTeams] = useState(initialSessionTeams);
-  const [finalWagers, setFinalWagers] = useState<Record<string, number>>({});
+  const [finalBets, setFinalBets] = useState<Record<string, number>>({});
   const [finalVerdicts, setFinalVerdicts] = useState<Record<string, boolean>>({});
   const [busy, setBusy] = useState(false);
+  const [offline, setOffline] = useState(false);
+  const [problem, setProblem] = useState<string | null>(null);
 
-  // Hydrate finalWagers and verdicts from DB when entering/resuming final jeopardy
+  // Bets and verdicts live in the database, so a phone that reloads mid-final picks them up again.
   useEffect(() => {
     if (session.status !== "final_jeopardy") return;
     supabase
@@ -34,10 +43,9 @@ export default function RunPanel({ session: initialSession, game, initialSession
       .select("team_id, wager_amount, is_correct")
       .eq("session_id", session.id)
       .then(({ data }) => {
-        if (data && data.length > 0) {
-          setFinalWagers(Object.fromEntries(data.map((d) => [d.team_id, d.wager_amount])));
-          setFinalVerdicts(Object.fromEntries(data.filter((d) => d.is_correct !== null).map((d) => [d.team_id, d.is_correct!])));
-        }
+        if (!data?.length) return;
+        setFinalBets(Object.fromEntries(data.map((d) => [d.team_id, d.wager_amount])));
+        setFinalVerdicts(Object.fromEntries(data.filter((d) => d.is_correct !== null).map((d) => [d.team_id, d.is_correct!])));
       });
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [session.status, session.id]);
@@ -63,7 +71,11 @@ export default function RunPanel({ session: initialSession, game, initialSession
         ({ new: row }) => setScores([row as SessionTeam])
       )
       .subscribe(async (status) => {
-        if (status !== "SUBSCRIBED") return;
+        if (status !== "SUBSCRIBED") {
+          setOffline(true);
+          return;
+        }
+        setOffline(false);
         const [{ data: row }, { data: scores }] = await Promise.all([
           supabase.from("game_sessions").select("*").eq("id", session.id).single(),
           supabase.from("session_teams").select("id, score").eq("session_id", session.id),
@@ -80,16 +92,36 @@ export default function RunPanel({ session: initialSession, game, initialSession
   const boardState = session.board_state;
   const currentRound = game.rounds.find((r) => r.id === session.current_round_id) ?? game.rounds[0];
   const currentRoundIdx = game.rounds.findIndex((r) => r.id === currentRound?.id);
+  const aq = boardState.active_question;
+  const activeQuestion = aq ? findQuestion(game, aq.question_id) : undefined;
+  const boardUrl = `/play/${session.id}`;
 
-  const activeQuestion = boardState.active_question
-    ? findQuestion(game, boardState.active_question.question_id)
-    : null;
+  // After each step, focus moves to the new step's heading, so a screen reader announces where the host is.
+  const main = useRef<HTMLElement>(null);
+  const step = `${session.status}/${boardState.screen}/${aq?.question_id}/${aq?.phase}/${aq?.picking_team_id}`;
+  const firstStep = useRef(step);
+  useEffect(() => {
+    if (step === firstStep.current) return;
+    firstStep.current = "";
+    main.current?.querySelector<HTMLElement>("h2")?.focus({ preventScroll: true });
+    window.scrollTo({ top: 0 });
+  }, [step]);
 
-  // The controls stay disabled until the press before finishes: a double tap on a phone used to score twice.
+  // Presses wait for the write before them: a double tap on a phone used to score twice.
   async function run(work: () => Promise<unknown>) {
     if (busy) return;
     setBusy(true);
-    try { await work(); } finally { setBusy(false); }
+    try {
+      await work();
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  /** Any write that failed leaves the screen as it was and says so until a later write succeeds. */
+  function saved(error: unknown) {
+    setProblem(error ? SAVE_FAILED : null);
+    return !error;
   }
 
   // The board state and any session fields go in one write, so the TV and the session never disagree.
@@ -99,21 +131,14 @@ export default function RunPanel({ session: initialSession, game, initialSession
       .from("game_sessions")
       .update({ ...fields, board_state: merged as unknown as Json })
       .eq("id", session.id);
-
-    if (error) { toast.error("Failed to update board"); return false; }
+    if (!saved(error)) return false;
     setSession((s) => ({ ...s, ...fields, board_state: merged }));
     return true;
   }
 
   async function selectQuestion(questionId: string) {
     const q = findQuestion(game, questionId);
-    if (!q) return;
-
-    if (boardState.revealed_questions.includes(questionId)) {
-      toast.error("Question already revealed");
-      return;
-    }
-
+    if (!q || boardState.revealed_questions.includes(questionId)) return;
     await update({
       screen: q.is_double ? "double_wager" : "question",
       active_question: {
@@ -130,29 +155,23 @@ export default function RunPanel({ session: initialSession, game, initialSession
     });
   }
 
-  async function confirmWager(teamId: string, wager: number) {
-    if (!activeQuestion) return;
-    const maxWager = getMaxWager(
-      activeQuestion,
-      sessionTeams.find((st) => st.team_id === teamId)?.score ?? 0
-    );
-    const finalWager = Math.min(Math.max(wager, 5), maxWager);
+  // Written to the board at once, so the TV names the team that is betting and its limit.
+  async function pickDoubleTeam(teamId: string) {
+    if (!aq) return;
+    await update({ active_question: { ...aq, picking_team_id: teamId, answering_team_id: teamId } });
+  }
 
+  async function lockWager(wager: number) {
+    if (!activeQuestion || !aq?.picking_team_id) return;
+    const max = getMaxWager(activeQuestion, sessionTeams.find((st) => st.team_id === aq.picking_team_id)?.score ?? 0);
     await update({
       screen: "question",
-      active_question: {
-        ...boardState.active_question!,
-        phase: "judging",
-        picking_team_id: teamId,
-        answering_team_id: teamId,
-        wager_amount: finalWager,
-      },
+      active_question: { ...aq, phase: "judging", wager_amount: Math.min(Math.max(wager, Math.min(5, max)), max) },
     });
   }
 
   // A double gets one answer from the team that picked it; a regular question stays open after a wrong answer.
   async function judge(teamId: string, isCorrect: boolean) {
-    const aq = boardState.active_question;
     if (!activeQuestion || !aq) return;
 
     const delta = calcPointsDelta(activeQuestion, isCorrect, aq.wager_amount, game.wrong_answer_penalty);
@@ -165,200 +184,260 @@ export default function RunPanel({ session: initialSession, game, initialSession
       p_points_delta: delta,
       p_wager_amount: aq.wager_amount,
     });
-    if (error) { toast.error("Failed to record answer"); return; }
+    if (!saved(error)) return;
 
     // A database without the newer score function returns nothing; the local sum is right for it.
-    setSessionTeams((prev) =>
-      prev.map((st) => st.team_id === teamId ? { ...st, score: score ?? st.score + delta } : st)
-    );
+    setSessionTeams((prev) => prev.map((st) => (st.team_id === teamId ? { ...st, score: score ?? st.score + delta } : st)));
 
     const eventId = Date.now().toString();
     const attempts = [...(aq.attempts ?? []), { team_id: teamId, correct: isCorrect }];
     const scoreEvent = delta !== 0 ? { team_id: teamId, delta, event_id: eventId } : null;
-    const resolved = isCorrect || activeQuestion.is_double;
 
-    await update(resolved
-      ? {
-          screen: "question",
-          revealed_questions: [...boardState.revealed_questions, activeQuestion.id],
-          active_question: {
-            ...aq, phase: "resolved", resolved_correct: isCorrect, answering_team_id: teamId, attempts,
-            score_delta_event: scoreEvent,
-          },
-        }
-      : {
-          active_question: {
-            ...aq, phase: "showing", attempts,
-            last_incorrect_event: eventId, last_incorrect_team_id: teamId, score_delta_event: scoreEvent,
-          },
-        });
-
-    const teamName = game.teams.find((t) => t.id === teamId)?.name ?? "Team";
-    if (isCorrect) toast.success(`+${formatDollars(delta)} for ${teamName}`);
-    else toast.error(delta !== 0 ? `${teamName} wrong — ${formatDollars(Math.abs(delta))} deducted` : `${teamName} wrong`);
+    await update(
+      isCorrect || activeQuestion.is_double
+        ? {
+            screen: "question",
+            revealed_questions: [...boardState.revealed_questions, activeQuestion.id],
+            active_question: {
+              ...aq, phase: "resolved", resolved_correct: isCorrect, answering_team_id: teamId, attempts,
+              score_delta_event: scoreEvent,
+            },
+          }
+        : {
+            active_question: {
+              ...aq, phase: "showing", attempts,
+              last_incorrect_event: eventId, last_incorrect_team_id: teamId, score_delta_event: scoreEvent,
+            },
+          }
+    );
   }
 
-  // Skip — no one answered, show answer without verdict
   async function skipQuestion() {
-    if (!activeQuestion || !boardState.active_question) return;
-    const newRevealed = [...boardState.revealed_questions, activeQuestion.id];
+    if (!activeQuestion || !aq) return;
     await update({
       screen: "question",
-      revealed_questions: newRevealed,
-      active_question: {
-        ...boardState.active_question,
-        phase: "skipped",
-      },
+      revealed_questions: [...boardState.revealed_questions, activeQuestion.id],
+      active_question: { ...aq, phase: "skipped" },
     });
   }
 
-  async function dismissResult() {
-    await update({ screen: "board", active_question: null });
+  async function changeRound(index: number) {
+    const round = game.rounds[index];
+    if (round) await update({ screen: "board", active_question: null }, { current_round_id: round.id });
   }
 
-  async function cancelQuestion() {
-    await update({ screen: "board", active_question: null });
+  async function lockFinalBets(bets: Record<string, number>) {
+    const rows = sessionTeams.map((st) => ({ session_id: session.id, team_id: st.team_id, wager_amount: bets[st.team_id] ?? 0 }));
+    const { error } = await supabase.from("final_jeopardy_submissions").upsert(rows, { onConflict: "session_id,team_id" });
+    if (!saved(error)) return;
+    setFinalBets(Object.fromEntries(rows.map((r) => [r.team_id, r.wager_amount])));
+    await update({ screen: "final_question" });
   }
 
-  async function changeRound(direction: "next" | "prev") {
-    const newIdx = direction === "next" ? currentRoundIdx + 1 : currentRoundIdx - 1;
-    if (newIdx < 0 || newIdx >= game.rounds.length) return;
-
-    const newRound = game.rounds[newIdx];
-    if (await update({ screen: "board", active_question: null }, { current_round_id: newRound.id })) {
-      toast.success(`Switched to ${newRound.name}`);
-    }
-  }
-
-  async function startFinalJeopardy() {
-    if (!confirm("Start Final Jeopardy? The regular rounds end and cannot be resumed.")) return;
-    await update({ screen: "final_wager", active_question: null }, { status: "final_jeopardy" });
-  }
-
-  async function submitFinalJeopardy() {
-    const rows = sessionTeams.map((st) => ({
-      session_id: session.id,
-      team_id: st.team_id,
-      wager_amount: clampFinalWager(finalWagers[st.team_id] ?? 0, st.score),
-    }));
-    const { error } = await supabase
-      .from("final_jeopardy_submissions")
-      .upsert(rows, { onConflict: "session_id,team_id" });
-    if (error) { toast.error("Failed to save wagers"); return; }
-
-    setFinalWagers(Object.fromEntries(rows.map((r) => [r.team_id, r.wager_amount])));
-    if (await update({ screen: "final_question" })) toast.success("Wagers submitted. Show the question!");
-  }
-
-  async function judgeFinalJeopardy(teamId: string, isCorrect: boolean) {
+  // Judging the same team again moves its score only by the difference (013_final_jeopardy_change_verdict.sql).
+  async function judgeFinal(teamId: string, isCorrect: boolean) {
     const { data: score, error } = await supabase.rpc("judge_final_jeopardy", {
       p_session_id: session.id,
       p_team_id: teamId,
       p_is_correct: isCorrect,
     });
-    if (error) { toast.error(error.message); return; }
-
-    setSessionTeams((prev) => prev.map((st) => st.team_id === teamId ? { ...st, score } : st));
+    if (!saved(error)) return;
+    setSessionTeams((prev) => prev.map((st) => (st.team_id === teamId ? { ...st, score: score ?? st.score } : st)));
     setFinalVerdicts((v) => ({ ...v, [teamId]: isCorrect }));
-    const wager = finalWagers[teamId] ?? 0;
-    toast.success(isCorrect ? `Correct! +$${wager}` : `Wrong! -$${wager}`);
   }
 
   async function endGame() {
-    if (await update({ screen: "leaderboard" }, { status: "completed", ended_at: new Date().toISOString() })) {
-      toast.success("Game ended! Leaderboard is shown.");
+    await update({ screen: "leaderboard" }, { status: "completed", ended_at: new Date().toISOString() });
+  }
+
+  function askEndGame() {
+    confirm({
+      title: "End the game and show final scores on the TV?",
+      description: "Clues that are left stay unplayed, and the game can't be resumed.",
+      confirm: "End game",
+      cancel: "Keep playing",
+      onConfirm: () => run(endGame),
+    });
+  }
+
+  async function copyBoardLink() {
+    try {
+      await navigator.clipboard.writeText(new URL(boardUrl, window.location.origin).href);
+      toast.success("Board link copied");
+    } catch {
+      toast.error("Couldn't copy the board link. Open the board and copy its address instead.");
     }
   }
 
-  const sortedSessionTeams = [...sessionTeams].sort((a, b) => b.score - a.score);
+  const scoreOf = (teamId: string) => sessionTeams.find((st) => st.team_id === teamId)?.score ?? 0;
+  const roundLine =
+    session.status === "completed"
+      ? "Game over"
+      : session.status === "final_jeopardy"
+        ? "Final round"
+        : `Round ${currentRoundIdx + 1} of ${game.rounds.length}`;
 
   return (
-    <div className="max-w-2xl mx-auto pb-8">
-      {/* Header */}
-      <div className="flex items-center justify-between mb-5">
-        <div>
-          <h1 className="font-russo text-lg text-white uppercase tracking-widest">{game.title}</h1>
-          <p className="text-xs text-white/40 mt-0.5">{currentRound?.name ?? "No round"}</p>
+    <div aria-busy={busy || undefined} className="flex min-h-dvh flex-1 flex-col">
+      <header className="sticky top-0 z-30 flex h-[52px] shrink-0 items-center gap-1 border-b border-line bg-ink-900 px-1">
+        <Link href={`/admin/games/${game.id}`} className={buttonVariants({ variant: "ghost", className: "h-12 px-3" })}>
+          <ArrowLeft aria-hidden />
+          Editor
+        </Link>
+        <div className="flex min-w-0 flex-1 flex-col items-center">
+          <h1 className="max-w-full truncate font-russo text-lg leading-[22px] tracking-[0.04em] text-fg uppercase">{game.title}</h1>
+          <p className="text-sm leading-5 font-semibold text-fg-2">{roundLine}</p>
         </div>
-        <a href={`/play/${session.id}`} target="_blank" rel="noopener noreferrer">
-          <Button variant="ghost" size="sm" className="gap-1.5 text-xs text-white/40 hover:text-[#FFDB58] hover:bg-[#FFDB58]/5 border border-white/10 hover:border-[#FFDB58]/20">
-            <ExternalLink className="w-3.5 h-3.5" />
-            Board
-          </Button>
+        <a
+          href={boardUrl}
+          target="_blank"
+          rel="noopener noreferrer"
+          aria-label="Open board in a new tab"
+          className={buttonVariants({ variant: "ghost", className: "h-12 px-3" })}
+        >
+          <MonitorPlay aria-hidden />
+          Board
         </a>
-      </div>
+        <Menu.Root>
+          <Menu.Trigger aria-label="More" className={buttonVariants({ variant: "ghost", size: "icon", className: "size-12" })}>
+            <EllipsisVertical aria-hidden />
+          </Menu.Trigger>
+          <Menu.Portal>
+            <Menu.Positioner align="end" sideOffset={4} className="z-50">
+              <Menu.Popup className="min-w-56 origin-(--transform-origin) rounded-lg bg-card p-1 shadow-float transition-[transform,opacity] duration-150 ease-out data-ending-style:opacity-0 data-starting-style:scale-95 data-starting-style:opacity-0">
+                <Menu.Item onClick={copyBoardLink} className={menuItem}>
+                  Copy board link
+                </Menu.Item>
+                {session.status !== "completed" && (
+                  <Menu.Item onClick={askEndGame} className={`${menuItem} text-incorrect`}>
+                    End game
+                  </Menu.Item>
+                )}
+              </Menu.Popup>
+            </Menu.Positioner>
+          </Menu.Portal>
+        </Menu.Root>
+      </header>
 
-      {/* Score cards */}
-      <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5 mb-5">
-        {sortedSessionTeams.map((st, i) => (
-          <div key={st.id} className="rounded-lg border bg-card p-3.5 relative overflow-hidden hover:border-[#FFDB58]/20 transition-all">
-            <div className="absolute top-0 left-0 w-[3px] h-full rounded-r" style={{ backgroundColor: st.team?.color }} />
-            <div className="pl-2.5">
-              {i === 0 && <Trophy className="w-3 h-3 text-[#FFDB58] mb-1.5" />}
-              <div className="font-russo text-xl text-[#FFDB58]">{formatDollars(st.score)}</div>
-              <div className="text-[10px] text-white/40 truncate uppercase tracking-wider mt-0.5">{st.team?.name}</div>
+      {(offline || problem) && (
+        <p role="alert" className="flex items-start gap-2 border-b border-line bg-incorrect-tint px-4 py-3 text-sm font-semibold text-fg">
+          <WifiOff aria-hidden className="mt-0.5 size-4 shrink-0 text-incorrect" />
+          {offline ? "Not connected. Reconnecting… Changes you make won't save until then." : problem}
+        </p>
+      )}
+
+      <main ref={main} className="flex flex-1 flex-col">
+        {session.status === "completed" ? (
+          <>
+            <div className="flex flex-col gap-4 p-4">
+              <Scores teams={game.teams} scoreOf={scoreOf} />
+              <h2 tabIndex={-1} className="text-xl font-bold text-fg">
+                Game over
+              </h2>
+              <p className="text-base font-medium text-fg-2">The TV shows the final scores.</p>
             </div>
-          </div>
-        ))}
-      </div>
-
-      {/* Main control area */}
-      <fieldset disabled={busy} className="min-w-0">
-      {session.status === "completed" ? (
-        <div className="rounded-lg border bg-card p-6 text-center border-[#228B22]/20">
-          <Trophy className="w-8 h-8 text-[#228B22] mx-auto mb-2" />
-          <p className="font-russo text-[#228B22] uppercase tracking-widest text-base">Game Complete!</p>
-          <p className="text-sm text-white/40 mt-1">Leaderboard shown on board.</p>
-          <a href={`/play/${session.id}/final`} target="_blank" rel="noopener noreferrer">
-            <Button className="mt-4 bg-[#228B22]/20 hover:bg-[#228B22]/30 text-[#228B22] border border-[#228B22]/30 gap-2" size="sm">
-              <ExternalLink className="w-3.5 h-3.5" />
-              View Leaderboard
-            </Button>
-          </a>
-        </div>
-      ) : session.status === "final_jeopardy" ? (
-        <FinalJeopardyPanel
-          sessionTeams={sessionTeams}
-          boardState={boardState}
-          finalWagers={finalWagers}
-          setFinalWagers={setFinalWagers}
-          onSubmitWagers={() => run(submitFinalJeopardy)}
-          onJudge={(teamId, isCorrect) => run(() => judgeFinalJeopardy(teamId, isCorrect))}
-          onReveal={() => run(() => update({ screen: "final_reveal" }))}
-          onEnd={() => run(endGame)}
-          finalQuestion={game.final_jeopardy_question ?? null}
-          finalVerdicts={finalVerdicts}
-        />
-      ) : boardState.active_question ? (
-        // A new question or a judged answer remounts the panel, so no team stays picked from before.
-        activeQuestion && (
+            <ActionBar>
+              <Link href={`/admin/games/${game.id}/sessions/${session.id}`} className={buttonVariants({ size: "touch" })}>
+                See results
+              </Link>
+            </ActionBar>
+          </>
+        ) : session.status === "final_jeopardy" ? (
+          <FinalJeopardyPanel
+            teams={game.teams}
+            scoreOf={scoreOf}
+            screen={boardState.screen}
+            question={game.final_jeopardy_question ?? null}
+            bets={finalBets}
+            verdicts={finalVerdicts}
+            onLockBets={(bets) => run(() => lockFinalBets(bets))}
+            onReveal={() => run(() => update({ screen: "final_reveal" }))}
+            onJudge={(teamId, isCorrect) => run(() => judgeFinal(teamId, isCorrect))}
+            onEnd={(unjudged) =>
+              unjudged === 0
+                ? run(endGame)
+                : confirm({
+                    title: `${unjudged === 1 ? "1 team isn't" : `${unjudged} teams aren't`} judged yet. Show final scores anyway?`,
+                    description: "Teams you haven't judged keep their score as it is.",
+                    confirm: "Show final scores",
+                    cancel: "Keep judging",
+                    onConfirm: () => run(endGame),
+                  })
+            }
+          />
+        ) : aq && activeQuestion ? (
+          // A judged answer remounts the panel, so no team stays picked from before.
           <QuestionPanel
-            key={`${boardState.active_question.question_id}-${boardState.active_question.attempts?.length ?? 0}`}
+            key={`${aq.question_id}-${aq.attempts?.length ?? 0}`}
             game={game}
             question={activeQuestion}
-            active={boardState.active_question}
-            sessionTeams={sessionTeams}
-            onConfirmWager={(teamId, wager) => run(() => confirmWager(teamId, wager))}
+            active={aq}
+            scoreOf={scoreOf}
+            onPickTeam={(teamId) => run(() => pickDoubleTeam(teamId))}
+            onLockWager={(wager) => run(() => lockWager(wager))}
             onJudge={(teamId, isCorrect) => run(() => judge(teamId, isCorrect))}
             onSkip={() => run(skipQuestion)}
-            onCancel={() => run(cancelQuestion)}
-            onDismissResult={() => run(dismissResult)}
+            onBackToBoard={() => run(() => update({ screen: "board", active_question: null }))}
           />
-        )
-      ) : (
-        <IdlePanel
-          game={game}
-          currentRound={currentRound}
-          boardState={boardState}
-          roundIdx={currentRoundIdx}
-          onSelectQuestion={(id) => run(() => selectQuestion(id))}
-          onNextRound={() => run(() => changeRound("next"))}
-          onPrevRound={() => run(() => changeRound("prev"))}
-          onStartFinal={game.final_jeopardy_enabled && game.final_jeopardy_question ? () => run(startFinalJeopardy) : undefined}
-          onEndGame={() => run(endGame)}
-        />
-      )}
-      </fieldset>
+        ) : (
+          <IdlePanel
+            game={game}
+            round={currentRound}
+            roundIdx={currentRoundIdx}
+            revealed={boardState.revealed_questions}
+            scores={<Scores teams={game.teams} scoreOf={scoreOf} />}
+            onSelectQuestion={(id) => run(() => selectQuestion(id))}
+            onChangeRound={(index) => run(() => changeRound(index))}
+            onStartFinal={
+              game.final_jeopardy_enabled && game.final_jeopardy_question
+                ? () =>
+                    confirm({
+                      title: "Start the final round?",
+                      description: "The regular rounds end, and clues that are left stay unplayed.",
+                      confirm: "Start final round",
+                      cancel: "Keep playing",
+                      variant: "primary",
+                      onConfirm: () => run(() => update({ screen: "final_wager", active_question: null }, { status: "final_jeopardy" })),
+                    })
+                : undefined
+            }
+            onEndGame={askEndGame}
+          />
+        )}
+      </main>
+      {confirmDialog}
     </div>
+  );
+}
+
+const menuItem =
+  "flex h-12 cursor-default items-center rounded-md px-3 text-base font-semibold text-fg outline-none select-none data-highlighted:bg-ink-800";
+
+/** Scores in the game's own team order, the same as the team buttons, so nobody moves under the host's thumb. */
+function Scores({ teams, scoreOf }: { teams: GameWithRounds["teams"]; scoreOf: (teamId: string) => number }) {
+  const scores = teams.map((t) => scoreOf(t.id));
+  const top = Math.max(...scores);
+  const leader = scores.filter((s) => s === top).length === 1 ? teams[scores.indexOf(top)]?.id : undefined;
+
+  return (
+    <ul aria-label="Scores" className="grid grid-cols-2 gap-2">
+      {teams.map((t, i) => (
+        <li key={t.id} className="flex min-w-0 flex-col gap-0.5 rounded-md border border-line bg-ink-850 px-3 py-2">
+          <span className="flex min-w-0 items-center gap-2">
+            <Swatch color={t.color} />
+            <span className="min-w-0 flex-1 truncate text-sm font-semibold text-fg">{t.name}</span>
+            {t.id === leader && (
+              <>
+                <Trophy aria-hidden className="size-4 shrink-0 text-gold" />
+                <span className="sr-only">Leader</span>
+              </>
+            )}
+          </span>
+          <span className={`font-russo text-xl leading-6 tabular-nums ${scores[i] < 0 ? "text-incorrect" : "text-gold"}`}>
+            {formatDollars(scores[i])}
+          </span>
+        </li>
+      ))}
+    </ul>
   );
 }

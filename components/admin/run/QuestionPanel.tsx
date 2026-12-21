@@ -1,277 +1,306 @@
 "use client";
 
-import { useState } from "react";
-import { GameWithRounds, SessionTeamWithTeam, Question, BoardState } from "@/lib/types";
+import { useId, useState } from "react";
+import { Check, CircleCheck, CircleMinus, CircleX, X } from "lucide-react";
+import { GameWithRounds, Question, BoardState } from "@/lib/types";
+import { formatDollars, getMaxWager, signedDollars } from "@/lib/game-utils";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { formatDollars, getMaxWager } from "@/lib/game-utils";
-import { CheckCircle2, XCircle, Square, Star, MinusCircle } from "lucide-react";
+import { ActionBar, AnswerBlock, BarNote, ClueCard, StepLabel, Swatch, TeamButton } from "./parts";
+
+type Active = NonNullable<BoardState["active_question"]>;
 
 export default function QuestionPanel({
-  game, question, active, sessionTeams,
-  onConfirmWager, onJudge,
-  onSkip, onCancel, onDismissResult,
+  game, question, active, scoreOf,
+  onPickTeam, onLockWager, onJudge, onSkip, onBackToBoard,
 }: {
   game: GameWithRounds;
   question: Question;
-  active: NonNullable<BoardState["active_question"]>;
-  sessionTeams: SessionTeamWithTeam[];
-  onConfirmWager: (teamId: string, wager: number) => void;
+  active: Active;
+  scoreOf: (teamId: string) => number;
+  onPickTeam: (teamId: string) => void;
+  onLockWager: (wager: number) => void;
   onJudge: (teamId: string, isCorrect: boolean) => void;
   onSkip: () => void;
-  onCancel: () => void;
-  onDismissResult: () => void;
+  onBackToBoard: () => void;
 }) {
-  const [selectedPickerTeamId, setSelectedPickerTeamId] = useState<string | null>(null);
-  const [currentGuesserTeamId, setCurrentGuesserTeamId] = useState<string | null>(null);
-  const [wagerInput, setWagerInput] = useState<number>(0);
-
-  const phase = active.phase;
-  const isDouble = question.is_double;
-  const attempts = active.attempts ?? [];
-  const pickerId = active.picking_team_id;
-
-  // Build attempt count per team
-  const attemptCounts: Record<string, number> = {};
-  for (const a of attempts) {
-    attemptCounts[a.team_id] = (attemptCounts[a.team_id] ?? 0) + 1;
-  }
-
-  // Question info card (shown always)
-  const questionCard = (
-    <div className={`rounded-xl border overflow-hidden ${
-      isDouble
-        ? "bg-[#FFDB58]/8 border-[#FFDB58]/30 shadow-[0_0_20px_rgba(255,219,88,0.1)]"
-        : "bg-[#0F1050] border-[#0A0A3E]"
-    }`}>
-      {question.image_url && (
-        <div className="bg-black/40 flex items-center justify-center max-h-56 overflow-hidden">
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src={question.image_url} alt="Question image" className="w-full max-h-56 object-contain" />
-        </div>
-      )}
-      <div className="p-5">
-        {isDouble && (
-          <div className="flex items-center gap-1.5 mb-3">
-            <Star className="w-4 h-4 text-[#FFDB58] fill-[#FFDB58]" />
-            <span className="text-sm font-russo text-[#FFDB58] uppercase tracking-widest">Double Points!</span>
-          </div>
-        )}
-        <div className="font-russo text-2xl text-[#FFDB58] mb-2">${question.points}</div>
-        <div className="text-sm text-white/80 leading-relaxed">
-          {question.text || "(No question text)"}
-        </div>
-        <div className="mt-3 pt-3 border-t border-white/10 text-xs text-white/40">
-          <span className="text-[#FFDB58]/60 font-russo uppercase tracking-wider text-[10px]">Answer: </span>
-          {question.answer || "(No answer)"}
-        </div>
-      </div>
-    </div>
+  const category = game.rounds.flatMap((r) => r.categories).find((c) => c.id === question.category_id)?.name ?? "";
+  const teamOf = (id: string | null | undefined) => game.teams.find((t) => t.id === id);
+  const clue = (
+    <ClueCard category={category} points={question.points} text={question.text} image={question.image_url} double={question.is_double} />
   );
+  const cancel = <Secondary label="Cancel" hint="The clue stays unplayed." onClick={onBackToBoard} />;
 
-  // Resolved state
-  if (phase === "resolved") {
-    const isCorrect = active.resolved_correct;
+  if (active.phase === "resolved" || active.phase === "skipped") {
+    const team = active.phase === "resolved" ? teamOf(active.answering_team_id) : undefined;
+    const delta = active.score_delta_event?.delta ?? 0;
+    const Icon = active.phase === "skipped" ? CircleMinus : active.resolved_correct ? CircleCheck : CircleX;
     return (
-      <div className="space-y-3">
-        <div className={`rounded-xl p-5 border text-center ${
-          isCorrect
-            ? "bg-[#228B22]/10 border-[#228B22]/40"
-            : "bg-[#E0115F]/10 border-[#E0115F]/40"
-        }`}>
-          <div className={`font-russo text-3xl uppercase tracking-widest mb-2 ${
-            isCorrect ? "text-[#228B22]" : "text-[#E0115F]"
-          }`}>
-            {isCorrect ? "✓ Correct!" : "✗ Incorrect!"}
-          </div>
-          <div className="text-xs font-russo text-white/40 uppercase tracking-widest mb-2">Answer</div>
-          <div className="text-lg text-white font-semibold">
-            {question.answer || "(No answer)"}
-          </div>
-        </div>
-        <Button onClick={onDismissResult} className="w-full h-11 rounded-lg font-russo uppercase tracking-widest text-sm">
-          Back to Board
-        </Button>
-      </div>
-    );
-  }
-
-  // Skipped state
-  if (phase === "skipped") {
-    return (
-      <div className="space-y-3">
-        <div className="rounded-xl p-5 border bg-[#808080]/10 border-[#808080]/40 text-center">
-          <div className="font-russo text-2xl text-[#808080] uppercase tracking-widest mb-2">No Answer</div>
-          <div className="text-xs font-russo text-white/40 uppercase tracking-widest mb-2">The answer was</div>
-          <div className="text-lg text-white font-semibold">
-            {question.answer || "(No answer)"}
-          </div>
-        </div>
-        <Button onClick={onDismissResult} className="w-full h-11 rounded-lg font-russo uppercase tracking-widest text-sm">
-          Back to Board
-        </Button>
-      </div>
-    );
-  }
-
-  const pickerScore = sessionTeams.find((st) => st.team_id === selectedPickerTeamId)?.score ?? 0;
-  const maxWager = getMaxWager(question, pickerScore);
-
-  // Double: wager input phase
-  if (isDouble && (phase === "wagering" || phase === "picking_team")) {
-    return (
-      <div className="space-y-3">
-        {questionCard}
-        <div className="rounded-lg border bg-card p-4 space-y-3">
-          <h3 className="text-[10px] font-russo text-[#FFDB58]/60 uppercase tracking-widest">Set Wager</h3>
-
-          <div className="space-y-2">
-            <p className="text-xs text-white/40">Who picked this question?</p>
-            <div className="grid grid-cols-2 gap-2">
-              {game.teams.map((t) => (
-                <button key={t.id}
-                  onClick={() => setSelectedPickerTeamId(t.id)}
-                  className={`py-2 px-3 rounded-lg border text-xs font-medium transition-all ${
-                    selectedPickerTeamId === t.id
-                      ? "border-[#FFDB58]/40 bg-[#FFDB58]/10 text-[#FFDB58]"
-                      : "border-white/10 text-white/50 hover:border-white/20"
-                  }`}
-                  style={{ borderLeftColor: t.color, borderLeftWidth: 3 }}
-                >
-                  {t.name}
-                </button>
-              ))}
+      <>
+        <div className="flex flex-col gap-4 p-4 motion-safe:animate-in motion-safe:fade-in-0 motion-safe:duration-[220ms]">
+          <div className="flex items-start gap-3 rounded-lg border border-line bg-ink-850 p-4">
+            <Icon
+              aria-hidden
+              className={`mt-0.5 size-6 shrink-0 ${
+                active.phase === "skipped" ? "text-neutral" : active.resolved_correct ? "text-correct" : "text-incorrect"
+              }`}
+            />
+            <div className="flex min-w-0 flex-col gap-1">
+              <h2 tabIndex={-1} className="text-xl font-bold text-fg">
+                {team ? (
+                  <>
+                    <span className={active.resolved_correct ? "text-correct" : "text-incorrect"}>
+                      {active.resolved_correct ? "Correct" : "Wrong"}
+                    </span>
+                    {` · ${team.name} `}
+                    {delta !== 0 && (
+                      <span className={`font-russo tabular-nums ${delta > 0 ? "text-gold" : "text-incorrect"}`}>
+                        {signedDollars(delta)}
+                      </span>
+                    )}
+                  </>
+                ) : (
+                  "No one got it"
+                )}
+              </h2>
+              <p className="text-base font-medium text-fg-2">
+                {team && delta !== 0 ? `${team.name} now has ${formatDollars(scoreOf(team.id))}.` : "Scores don't change."}
+              </p>
             </div>
           </div>
-
-          <div className="space-y-2">
-            <div className="flex items-center justify-between">
-              <p className="text-xs text-white/40">Wager amount</p>
-              <span className="text-xs text-[#FFDB58]/50 font-russo">Max: {formatDollars(maxWager)}</span>
-            </div>
-            <Input type="number" value={wagerInput}
-              onChange={(e) => setWagerInput(parseInt(e.target.value) || 0)}
-              min={5} max={maxWager} className="h-9 font-russo text-[#FFDB58]" />
-          </div>
-
-          <Button onClick={() => selectedPickerTeamId && onConfirmWager(selectedPickerTeamId, wagerInput)} disabled={!selectedPickerTeamId || wagerInput < 5 || wagerInput > maxWager}
-            className="w-full h-10 rounded-lg font-russo disabled:opacity-40">
-            Confirm Wager
-          </Button>
+          <AnswerBlock answer={question.answer} />
+          {clue}
         </div>
-        <Button variant="ghost" onClick={onCancel}
-          className="w-full text-white/25 hover:text-white/50 text-xs">
-          <Square className="w-3 h-3 mr-1.5" />
-          Cancel / Return to Board
-        </Button>
-      </div>
+        <ActionBar>
+          <Button size="touch" onClick={onBackToBoard}>
+            Back to board
+          </Button>
+        </ActionBar>
+      </>
     );
   }
 
-  // Double: judging phase (single attempt)
-  if (isDouble && phase === "judging") {
+  if (question.is_double && active.phase === "judging") {
+    const team = teamOf(active.picking_team_id);
     return (
-      <div className="space-y-3">
-        {questionCard}
-        <div className="grid grid-cols-2 gap-3">
-          <Button onClick={() => pickerId && onJudge(pickerId, true)}
-            className="h-16 bg-[#228B22]/20 hover:bg-[#228B22]/30 text-[#228B22] border border-[#228B22]/40 font-russo text-lg uppercase tracking-widest gap-2">
-            <CheckCircle2 className="w-5 h-5" />
-            Correct
-          </Button>
-          <Button onClick={() => pickerId && onJudge(pickerId, false)}
-            className="h-16 bg-red-500/20 hover:bg-red-500/30 text-red-400 border border-red-500/40 font-russo text-lg uppercase tracking-widest gap-2">
-            <XCircle className="w-5 h-5" />
-            Wrong
-          </Button>
+      <>
+        <div className="flex flex-col gap-4 p-4 motion-safe:animate-in motion-safe:fade-in-0 motion-safe:duration-[220ms]">
+          {clue}
+          <AnswerBlock answer={question.answer} />
+          <section className="flex flex-col gap-2">
+            <StepLabel>3. Judge</StepLabel>
+            <p className="flex items-center gap-2 text-base font-medium text-fg-2">
+              {team && <Swatch color={team.color} />}
+              <span>
+                <span className="font-bold text-fg">{team?.name}</span> bet{" "}
+                <span className="font-russo text-gold tabular-nums">{formatDollars(active.wager_amount ?? 0)}</span>
+              </span>
+            </p>
+          </section>
+          {cancel}
         </div>
-        <Button variant="ghost" onClick={onCancel}
-          className="w-full text-white/25 hover:text-white/50 text-xs">
-          <Square className="w-3 h-3 mr-1.5" />
-          Cancel / Return to Board
-        </Button>
-      </div>
+        <ActionBar>
+          <BarNote>Did {team?.name} get it right?</BarNote>
+          <Verdicts onJudge={(correct) => team && onJudge(team.id, correct)} />
+        </ActionBar>
+      </>
     );
   }
 
-  // Normal question: multi-attempt flow
+  if (question.is_double) {
+    return (
+      <DoubleWager
+        question={question}
+        clue={clue}
+        cancel={cancel}
+        teams={game.teams}
+        picker={teamOf(active.picking_team_id)}
+        scoreOf={scoreOf}
+        onPickTeam={onPickTeam}
+        onLockWager={onLockWager}
+      />
+    );
+  }
+
   return (
-    <div className="space-y-3">
-      {questionCard}
+    <Guessing teams={game.teams} active={active} clue={clue} cancel={cancel} answer={question.answer} onJudge={onJudge} onSkip={onSkip} />
+  );
+}
 
-      {/* Attempt log */}
-      {attempts.length > 0 && (
-        <div className="rounded-lg border bg-card p-3">
-          <h3 className="text-[9px] font-russo text-white/30 uppercase tracking-widest mb-2">Attempts this question</h3>
-          <div className="space-y-1">
-            {game.teams.filter((t) => attemptCounts[t.id]).map((t) => (
-              <div key={t.id} className="flex items-center gap-2">
-                <div className="w-2 h-2 rounded-full flex-shrink-0" style={{ backgroundColor: t.color }} />
-                <span className="text-xs text-white/60 flex-1">{t.name}</span>
-                <span className="text-xs text-[#E0115F]/70 font-russo">
-                  ✗ ×{attemptCounts[t.id]}
-                </span>
-              </div>
+/** A regular clue: any team may answer, and a wrong answer leaves it open for the next team. */
+function Guessing({
+  teams, active, clue, cancel, answer, onJudge, onSkip,
+}: {
+  teams: GameWithRounds["teams"];
+  active: Active;
+  clue: React.ReactNode;
+  cancel: React.ReactNode;
+  answer: string;
+  onJudge: (teamId: string, isCorrect: boolean) => void;
+  onSkip: () => void;
+}) {
+  const [guesser, setGuesser] = useState<string | null>(null);
+  const wrong: Record<string, number> = {};
+  for (const a of active.attempts ?? []) if (!a.correct) wrong[a.team_id] = (wrong[a.team_id] ?? 0) + 1;
+  const picked = teams.find((t) => t.id === guesser);
+  const lastWrong = teams.find((t) => t.id === active.last_incorrect_team_id);
+  const lost = active.score_delta_event?.team_id === lastWrong?.id ? active.score_delta_event?.delta : undefined;
+
+  return (
+    <>
+      <div className="flex flex-col gap-4 p-4 motion-safe:animate-in motion-safe:fade-in-0 motion-safe:duration-[220ms]">
+        {clue}
+        <AnswerBlock answer={answer} />
+        <section aria-labelledby="answering" className="flex flex-col gap-2">
+          <StepLabel id="answering">Who&apos;s answering?</StepLabel>
+          <div className="grid grid-cols-2 gap-2">
+            {teams.map((t) => (
+              <TeamButton
+                key={t.id}
+                team={t}
+                selected={guesser === t.id}
+                onClick={() => setGuesser(guesser === t.id ? null : t.id)}
+                note={
+                  wrong[t.id] ? (
+                    <span className="flex items-center gap-1 text-sm leading-[18px] font-semibold text-incorrect">
+                      <X aria-hidden className="size-3.5" strokeWidth={3} />
+                      Wrong ×{wrong[t.id]}
+                    </span>
+                  ) : undefined
+                }
+              />
             ))}
           </div>
-        </div>
-      )}
-
-      {/* Who is guessing? */}
-      <div className="rounded-lg border bg-card p-4 space-y-3">
-        <p className="text-[10px] font-russo text-white/40 uppercase tracking-widest">Who is guessing?</p>
-        <div className="grid grid-cols-2 gap-2">
-          {game.teams.map((t) => (
-            <button key={t.id}
-              onClick={() => setCurrentGuesserTeamId(currentGuesserTeamId === t.id ? null : t.id)}
-              className={`py-2 px-3 rounded-lg border text-xs font-medium transition-all text-left ${
-                currentGuesserTeamId === t.id
-                  ? "border-[#FFDB58]/40 bg-[#FFDB58]/10 text-[#FFDB58]"
-                  : "border-white/10 text-white/50 hover:border-white/20"
-              }`}
-              style={{ borderLeftColor: t.color, borderLeftWidth: 3 }}
-            >
-              <span>{t.name}</span>
-              {attemptCounts[t.id] ? (
-                <span className="ml-1.5 text-[#E0115F]/60 text-[10px]">✗{attemptCounts[t.id]}</span>
-              ) : null}
-            </button>
-          ))}
+        </section>
+        <div className="grid grid-cols-2 gap-4">
+          <Secondary label="No one got it" hint="Shows the answer. Scores don't change." onClick={onSkip} />
+          {cancel}
         </div>
       </div>
+      <ActionBar>
+        <BarNote>
+          {picked
+            ? `Judging ${picked.name}`
+            : lastWrong
+              ? `${lastWrong.name} got it wrong${lost ? ` (${signedDollars(lost)})` : ""}. Pick who answers next.`
+              : "Pick the team that's answering"}
+        </BarNote>
+        <Verdicts disabled={!picked} onJudge={(correct) => picked && onJudge(picked.id, correct)} />
+      </ActionBar>
+    </>
+  );
+}
 
-      {/* Judge buttons */}
-      <div className="grid grid-cols-2 gap-3">
-        <Button
-          onClick={() => currentGuesserTeamId && onJudge(currentGuesserTeamId, true)}
-          disabled={!currentGuesserTeamId}
-          className="h-16 bg-[#228B22]/20 hover:bg-[#228B22]/30 text-[#228B22] border border-[#228B22]/40 font-russo text-lg uppercase tracking-widest gap-2 disabled:opacity-30"
-        >
-          <CheckCircle2 className="w-5 h-5" />
-          Correct
-        </Button>
-        <Button
-          onClick={() => currentGuesserTeamId && onJudge(currentGuesserTeamId, false)}
-          disabled={!currentGuesserTeamId}
-          className="h-16 bg-red-500/20 hover:bg-red-500/30 text-red-400 border border-red-500/40 font-russo text-lg uppercase tracking-widest gap-2 disabled:opacity-30"
-        >
-          <XCircle className="w-5 h-5" />
-          Wrong
-        </Button>
+/** A double: the team that picked it bets first, and the clue counts only for that team. */
+function DoubleWager({
+  question, clue, cancel, teams, picker, scoreOf, onPickTeam, onLockWager,
+}: {
+  question: Question;
+  clue: React.ReactNode;
+  cancel: React.ReactNode;
+  teams: GameWithRounds["teams"];
+  picker: GameWithRounds["teams"][number] | undefined;
+  scoreOf: (teamId: string) => number;
+  onPickTeam: (teamId: string) => void;
+  onLockWager: (wager: number) => void;
+}) {
+  const [draft, setDraft] = useState("");
+  const max = picker ? getMaxWager(question, scoreOf(picker.id)) : 0;
+  const min = Math.min(5, max);
+  const amount = Number(draft);
+  const valid = picker !== undefined && draft !== "" && amount >= min && amount <= max;
+
+  return (
+    <>
+      <div className="flex flex-col gap-4 p-4 motion-safe:animate-in motion-safe:fade-in-0 motion-safe:duration-[220ms]">
+        {clue}
+        <section className="flex flex-col gap-2">
+          <StepLabel>1. Who picked it?</StepLabel>
+          <div className="grid grid-cols-2 gap-2">
+            {teams.map((t) => (
+              <TeamButton key={t.id} team={t} selected={picker?.id === t.id} onClick={() => onPickTeam(t.id)} />
+            ))}
+          </div>
+        </section>
+        {picker ? (
+          <section className="flex flex-col gap-2">
+            <StepLabel>2. Wager</StepLabel>
+            <label htmlFor="wager" className="text-base font-medium text-fg-2">
+              {picker.name} can bet up to <span className="font-russo text-gold tabular-nums">{formatDollars(max)}</span>
+            </label>
+            <div className="relative">
+              <span aria-hidden className="pointer-events-none absolute inset-y-0 left-3 flex items-center font-russo text-lg text-fg-3">
+                $
+              </span>
+              <Input
+                id="wager"
+                inputMode="numeric"
+                autoComplete="off"
+                value={draft}
+                onChange={(e) => setDraft(e.target.value.replace(/\D/g, "").slice(0, 7))}
+                aria-describedby="wager-reason"
+                aria-invalid={(draft !== "" && !valid) || undefined}
+                className="h-12 pl-8 font-russo text-lg text-gold tabular-nums"
+              />
+            </div>
+            <div className="flex gap-2">
+              {question.points <= max && (
+                <Button variant="secondary" size="touch" className="flex-1 px-3" onClick={() => setDraft(String(question.points))}>
+                  Clue value ({formatDollars(question.points)})
+                </Button>
+              )}
+              <Button variant="secondary" size="touch" className="flex-1 px-3" onClick={() => setDraft(String(max))}>
+                Max ({formatDollars(max)})
+              </Button>
+            </div>
+          </section>
+        ) : (
+          <p className="text-sm text-fg-3">2. Wager and 3. Judge come next.</p>
+        )}
+        {cancel}
       </div>
+      <ActionBar>
+        <p id="wager-reason" aria-live="polite" className="text-center text-sm font-semibold text-fg-2">
+          {!picker
+            ? "Pick the team that picked the clue"
+            : valid
+              ? `${picker.name} bets ${formatDollars(amount)}`
+              : `Enter ${formatDollars(min)} to ${formatDollars(max)}`}
+        </p>
+        <Button size="touch" disabled={!valid} onClick={() => onLockWager(amount)}>
+          Lock wager
+        </Button>
+      </ActionBar>
+    </>
+  );
+}
 
-      {/* Skip */}
-      <Button variant="ghost" onClick={onSkip}
-        className="w-full h-10 text-[#808080]/60 hover:text-[#808080] text-xs border border-white/5 hover:border-white/10 gap-1.5">
-        <MinusCircle className="w-3.5 h-3.5" />
-        Skip — No Answer (reveal answer, no points awarded)
+/** Wrong on the left and Correct on the right, both at the foot of the screen, away from the team buttons. */
+function Verdicts({ disabled, onJudge }: { disabled?: boolean; onJudge: (correct: boolean) => void }) {
+  return (
+    <div className="grid grid-cols-2 gap-3">
+      <Button variant="danger" size="verdict" disabled={disabled} onClick={() => onJudge(false)}>
+        <X aria-hidden className="size-5" strokeWidth={3} />
+        Wrong
       </Button>
+      <Button variant="correct" size="verdict" disabled={disabled} onClick={() => onJudge(true)}>
+        <Check aria-hidden className="size-5" strokeWidth={3} />
+        Correct
+      </Button>
+    </div>
+  );
+}
 
-      <Button variant="ghost" onClick={onCancel}
-        className="w-full text-white/25 hover:text-white/50 text-xs">
-        <Square className="w-3 h-3 mr-1.5" />
-        Cancel / Return to Board
+function Secondary({ label, hint, onClick }: { label: string; hint: string; onClick: () => void }) {
+  const id = useId();
+  return (
+    <div className="flex flex-col gap-1">
+      <Button variant="ghost" size="touch" className="w-full border-line" aria-describedby={id} onClick={onClick}>
+        {label}
       </Button>
+      <p id={id} className="text-center text-sm text-fg-3">
+        {hint}
+      </p>
     </div>
   );
 }

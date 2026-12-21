@@ -1,85 +1,125 @@
-import { GameWithRounds, BoardState } from "@/lib/types";
+import { useState, type ReactNode } from "react";
+import { Check, ChevronLeft, ChevronRight, Star } from "lucide-react";
+import { GameWithRounds } from "@/lib/types";
+import { formatDollars } from "@/lib/game-utils";
 import { Button } from "@/components/ui/button";
-import { ChevronRight, ChevronLeft, Star, Flag } from "lucide-react";
+import { ActionBar, BarNote } from "./parts";
 
 export default function IdlePanel({
-  game, currentRound, boardState, roundIdx,
-  onSelectQuestion, onNextRound, onPrevRound, onStartFinal, onEndGame,
+  game, round, roundIdx, revealed, scores,
+  onSelectQuestion, onChangeRound, onStartFinal, onEndGame,
 }: {
   game: GameWithRounds;
-  currentRound: typeof game.rounds[0] | undefined;
-  boardState: BoardState;
+  round: GameWithRounds["rounds"][number] | undefined;
   roundIdx: number;
+  revealed: string[];
+  scores: ReactNode;
   onSelectQuestion: (id: string) => void;
-  onNextRound: () => void;
-  onPrevRound: () => void;
+  onChangeRound: (index: number) => void;
   onStartFinal?: () => void;
   onEndGame: () => void;
 }) {
-  return (
-    <div className="space-y-3">
-      <div className="rounded-lg border bg-card p-4 text-center">
-        <p className="text-xs text-white/40">Tap a question tile below to activate it on the board.</p>
-      </div>
+  const [notice, setNotice] = useState<string | null>(null);
+  const categories = round?.categories ?? [];
+  const rows = Math.max(0, ...categories.map((c) => c.questions.length));
+  const left = categories.reduce((n, c) => n + c.questions.filter((q) => !revealed.includes(q.id)).length, 0);
+  const last = roundIdx >= game.rounds.length - 1;
 
-      {currentRound && (
-        <div className="rounded-lg border bg-card p-4 space-y-3">
-          <h3 className="text-[10px] font-russo text-[#FFDB58]/60 uppercase tracking-widest">{currentRound.name}</h3>
-          <div className="grid gap-3" style={{ gridTemplateColumns: `repeat(${Math.min(currentRound.categories.length, 3)}, minmax(0, 1fr))` }}>
-            {currentRound.categories.map((cat) => (
-              <div key={cat.id}>
-                <div className="text-[9px] font-russo text-white/40 uppercase tracking-wider text-center mb-1.5 truncate">{cat.name}</div>
-                <div className="space-y-1">
-                  {cat.questions.map((q) => {
-                    const revealed = boardState.revealed_questions.includes(q.id);
-                    return (
-                      <button key={q.id} disabled={revealed} onClick={() => onSelectQuestion(q.id)}
-                        className={`w-full py-2 rounded-lg text-xs font-russo transition-all ${
-                          revealed
-                            ? "bg-white/3 text-white/15 cursor-not-allowed line-through"
-                            : "bg-[#0A0A3E] text-[#FFDB58] hover:bg-[#1E2FA0] hover:shadow-[0_0_10px_rgba(255,219,88,0.2)]"
-                        }`}
-                      >
-                        {q.is_double && <Star className="w-2.5 h-2.5 inline mr-0.5 fill-current" />}
-                        ${q.points}
-                      </button>
-                    );
-                  })}
-                </div>
-              </div>
-            ))}
+  return (
+    <>
+      <div className="flex flex-col gap-4 p-4">
+        {scores}
+        <div className="flex flex-col gap-1">
+          <h2 tabIndex={-1} className="text-xl font-bold text-fg">
+            {round?.name ?? "No rounds"}
+          </h2>
+          <p aria-live="polite" className="text-sm text-fg-3">
+            {notice ?? (left > 0 ? "Tap a clue to show it on the TV." : "Every clue in this round is played.")}
+          </p>
+        </div>
+
+        {/* One column per category, as on the TV. Each column fills top to bottom, so a short column leaves its
+            gap at the foot instead of shifting the rows beside it. */}
+        <div className="-mx-4 overflow-x-auto px-4">
+          <div
+            className="grid grid-flow-col gap-1"
+            style={{
+              gridTemplateColumns: `repeat(${categories.length}, minmax(56px, 1fr))`,
+              gridTemplateRows: `auto repeat(${rows}, 48px)`,
+            }}
+          >
+            {categories.map((cat) => [
+              <p
+                key={cat.id}
+                className="line-clamp-2 self-end pb-1 text-center text-xs leading-4 font-semibold text-balance break-words text-fg-2"
+              >
+                {cat.name}
+              </p>,
+              ...cat.questions.map((q) => {
+                const played = revealed.includes(q.id);
+                const name = `${cat.name} ${formatDollars(q.points)}`;
+                return (
+                  <button
+                    key={q.id}
+                    type="button"
+                    aria-disabled={played || undefined}
+                    aria-label={played ? `${name}, played` : q.is_double ? `${name}, double points` : name}
+                    onClick={() => {
+                      if (played) return setNotice(`${name} is already played.`);
+                      setNotice(null);
+                      onSelectQuestion(q.id);
+                    }}
+                    className={`relative flex items-center justify-center rounded-md transition-[transform,background-color] duration-150 ease-out ${
+                      played
+                        ? "bg-ink-950 text-fg-3"
+                        : "bg-ink-700 font-russo text-[15px] text-gold tabular-nums hover:bg-ink-600 motion-safe:active:scale-[0.97]"
+                    }`}
+                  >
+                    {played ? <Check aria-hidden className="size-4" /> : formatDollars(q.points)}
+                    {q.is_double && !played && (
+                      <Star aria-hidden className="absolute top-1 right-1 size-2.5 fill-current" />
+                    )}
+                  </button>
+                );
+              }),
+              ...Array.from({ length: rows - cat.questions.length }, (_, i) => <span key={`${cat.id}-${i}`} />),
+            ])}
           </div>
         </div>
-      )}
+      </div>
 
-      <div className="rounded-lg border bg-card p-3 flex items-center justify-between gap-2">
-        <Button variant="ghost" size="sm" onClick={onPrevRound} disabled={roundIdx <= 0}
-          className="gap-1 text-xs text-white/40 hover:text-white hover:bg-white/5 disabled:opacity-20">
-          <ChevronLeft className="w-3.5 h-3.5" />
-          Prev
-        </Button>
-
-        <div className="flex items-center gap-2">
-          {onStartFinal && (
-            <Button variant="ghost" size="sm" onClick={onStartFinal}
-              className="gap-1 text-xs font-russo text-[#FFDB58]/60 hover:text-[#FFDB58] hover:bg-[#FFDB58]/10 border border-[#FFDB58]/20 uppercase tracking-wider">
-              <Star className="w-3 h-3 fill-current" />
-              Final
+      <ActionBar>
+        {last && !onStartFinal && game.final_jeopardy_enabled && (
+          <BarNote>Final Jeopardy has no clue yet, so the game ends after this round.</BarNote>
+        )}
+        <div className="flex gap-2">
+          {roundIdx > 0 && (
+            <Button variant="secondary" size="touch" className="flex-1" onClick={() => onChangeRound(roundIdx - 1)}>
+              <ChevronLeft aria-hidden />
+              Previous round
             </Button>
           )}
-          <Button variant="ghost" size="sm" onClick={onEndGame}
-            className="gap-1 text-xs text-red-400/60 hover:text-red-400 hover:bg-red-500/10 border border-red-500/20 disabled:opacity-20">
-            <Flag className="w-3.5 h-3.5" />
-            End
-          </Button>
+          {!last ? (
+            <Button
+              variant={left === 0 ? "primary" : "secondary"}
+              size="touch"
+              className="flex-1"
+              onClick={() => onChangeRound(roundIdx + 1)}
+            >
+              Next round
+              <ChevronRight aria-hidden />
+            </Button>
+          ) : onStartFinal ? (
+            <Button size="touch" className="flex-1" onClick={onStartFinal}>
+              Start final round
+            </Button>
+          ) : (
+            <Button size="touch" className="flex-1" onClick={onEndGame}>
+              Show final scores
+            </Button>
+          )}
         </div>
-
-        <Button variant="ghost" size="sm" onClick={onNextRound} disabled={roundIdx >= game.rounds.length - 1}
-          className="gap-1 text-xs text-white/40 hover:text-white hover:bg-white/5 disabled:opacity-20">
-          Next
-          <ChevronRight className="w-3.5 h-3.5" />
-        </Button>
-      </div>
-    </div>
+      </ActionBar>
+    </>
   );
 }

@@ -1,4 +1,4 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import { createClient } from "@/lib/supabase/server";
 import { notFound } from "next/navigation";
 import RunPanel from "@/components/admin/RunPanel";
@@ -6,6 +6,9 @@ import { GameSession, GameWithRounds, SessionTeamWithTeam } from "@/lib/types";
 import { sortGame } from "@/lib/game-utils";
 
 export const metadata: Metadata = { title: "Run game" };
+
+// cover lets the action bar reach the bottom edge of a phone, padded clear of its home indicator.
+export const viewport: Viewport = { viewportFit: "cover", themeColor: "#0B1036" };
 
 export default async function RunPage({
   params,
