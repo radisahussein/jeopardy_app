@@ -1,3 +1,4 @@
+import { cache } from "react";
 import { createServerClient } from "@supabase/ssr";
 import { cookies } from "next/headers";
 import { Database } from "@/lib/types";
@@ -26,3 +27,10 @@ export async function createClient() {
     }
   );
 }
+
+/** The signed-in user, read from Supabase once per request however many layouts ask. */
+export const getUser = cache(async () => {
+  const supabase = await createClient();
+  const { data: { user } } = await supabase.auth.getUser();
+  return user;
+});
