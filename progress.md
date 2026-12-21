@@ -26,7 +26,7 @@ Next.js 16 App Router · Supabase (Realtime via postgres_changes) · Framer Moti
 
 ### Animations
 - [x] INCORRECT flash — red overlay glow on board screen, fades after 2s
-- [x] Score drain animation — points animate downward from center toward score bar
+- [x] Score drain animation — points fly from the center to the team's score card
 - [x] Score flash on ScoreCard — green (up) / red (down) on change
 - [x] Events driven by unique `last_incorrect_event` + `score_delta_event` IDs in board_state
 
@@ -105,4 +105,3 @@ Next.js 16 App Router · Supabase (Realtime via postgres_changes) · Framer Moti
 
 - [ ] Run migrations `002`, `003`, `004` in Supabase SQL Editor (user action required)
 - [ ] End-of-game leaderboard screen (`/play/[sessionId]/final`) — podium layout, confetti
-- [ ] Score drain animation target: currently animates toward bottom of screen, not exact score card position
