@@ -1,475 +1,484 @@
 "use client";
 
-import { useState } from "react";
-import { createClient } from "@/lib/supabase/client";
-import { GameWithRounds, Round, Category, Question, FinalJeopardyQuestion } from "@/lib/types";
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { toast } from "sonner";
-import { Plus, Trash2, Pencil, ArrowLeft, Star, ChevronRight, FileJson, Check, Settings2 } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
+import { toast } from "sonner";
+import { ArrowLeft, Plus, Trash2 } from "lucide-react";
+import { createClient } from "@/lib/supabase/client";
+import { GameWithRounds, Question, FinalJeopardyQuestion } from "@/lib/types";
+import { formatDollars } from "@/lib/game-utils";
+import { Button, buttonVariants } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Switch } from "@/components/ui/switch";
+import { useConfirm } from "@/components/ui/confirm-dialog";
 import TeamsEditor from "./editor/TeamsEditor";
 import CategoryColumn from "./editor/CategoryColumn";
 import QuestionEditor from "./editor/QuestionEditor";
 import FinalJeopardyEditor from "./editor/FinalJeopardyEditor";
 import JsonImport from "./editor/JsonImport";
 import SessionLauncher from "./editor/SessionLauncher";
+import EditableName from "./editor/EditableName";
+import { useSaveStatus } from "./editor/save-status";
 
 type Props = { game: GameWithRounds };
+type Round = GameWithRounds["rounds"][number];
+type CategoryWithClues = Round["categories"][number];
+
+const FINAL = "final";
+const UNDO_MS = 5000;
+
+const clueCount = (categories: CategoryWithClues[]) => categories.reduce((n, c) => n + c.questions.length, 0);
+const clues = (n: number) => `${n} clue${n === 1 ? "" : "s"}`;
 
 export default function GameEditor({ game: initialGame }: Props) {
   const supabase = createClient();
+  const [confirm, confirmDialog] = useConfirm();
+  const { save, line: saveLine } = useSaveStatus();
 
   const [game, setGame] = useState(initialGame);
-  const [selectedRoundId, setSelectedRoundId] = useState<string | null>(game.rounds[0]?.id ?? null);
-  const [editingQuestion, setEditingQuestion] = useState<Question | null>(null);
-  const [newCategoryName, setNewCategoryName] = useState("");
-  const [addingCategory, setAddingCategory] = useState(false);
+  const [selected, setSelected] = useState<string | null>(game.rounds[0]?.id ?? null);
+  // A new clue is only a draft until Save clue, so Cancel leaves no empty clue on the board.
+  const [editing, setEditing] = useState<{ question: Question; isNew: boolean } | null>(null);
+  const [newCategory, setNewCategory] = useState<string | null>(null);
 
-  const selectedRound = game.rounds.find((r) => r.id === selectedRoundId);
+  const round = game.rounds.find((r) => r.id === selected);
+  const mapRounds = (fn: (r: Round) => Round) => setGame((g) => ({ ...g, rounds: g.rounds.map(fn) }));
+  const mapCategories = (fn: (c: CategoryWithClues) => CategoryWithClues) =>
+    mapRounds((r) => ({ ...r, categories: r.categories.map(fn) }));
 
-  // === Game settings ===
-  async function updateGameSettings(fields: { wrong_answer_penalty?: boolean; final_jeopardy_enabled?: boolean }) {
-    const { error } = await supabase.from("games").update(fields).eq("id", game.id);
-    if (error) { toast.error("Failed to update settings"); return; }
+  // A deleted clue waits out its Undo before the database forgets it, so Undo also keeps its past answers.
+  // Leaving the editor sends the waiting deletes at once.
+  const pendingDeletes = useRef(new Map<string, () => void>());
+  useEffect(() => {
+    const pending = pendingDeletes.current;
+    return () => pending.forEach((send) => send());
+  }, []);
+
+  // === Game ===
+  function updateGame(fields: Partial<Pick<GameWithRounds, "title" | "wrong_answer_penalty" | "final_jeopardy_enabled">>) {
     setGame((g) => ({ ...g, ...fields }));
-    if (fields.final_jeopardy_enabled) setSelectedRoundId("__fj__");
+    if (fields.final_jeopardy_enabled) setSelected(FINAL);
+    if (fields.final_jeopardy_enabled === false && selected === FINAL) setSelected(game.rounds[0]?.id ?? null);
+    void save(async () => !(await supabase.from("games").update(fields).eq("id", game.id)).error);
   }
 
-  async function updateFinalJeopardyQuestion(data: FinalJeopardyQuestion | null) {
-    const { error } = await supabase
-      .from("games")
-      .update({ final_jeopardy_question: data })
-      .eq("id", game.id);
-    if (error) { toast.error("Failed to save Final Jeopardy"); return; }
-    setGame((g) => ({ ...g, final_jeopardy_question: data }));
-    toast.success("Final Jeopardy saved");
+  function saveFinal(data: FinalJeopardyQuestion) {
+    return save(async () => {
+      const { error } = await supabase.from("games").update({ final_jeopardy_question: data }).eq("id", game.id);
+      if (!error) setGame((g) => ({ ...g, final_jeopardy_question: data }));
+      return !error;
+    });
   }
 
-  // === Round CRUD ===
-  async function addRound() {
+  // === Rounds ===
+  function addRound() {
     const order = game.rounds.length;
-    const { data, error } = await supabase
-      .from("rounds")
-      .insert({ game_id: game.id, name: `Round ${order + 1}`, order })
-      .select()
-      .single();
-
-    if (error || !data) { toast.error("Failed to add round"); return; }
-    const newRound = { ...data, categories: [] };
-    setGame((g) => ({ ...g, rounds: [...g.rounds, newRound] }));
-    setSelectedRoundId(data.id);
-    toast.success("Round added");
+    void save(async () => {
+      const { data, error } = await supabase
+        .from("rounds")
+        .insert({ game_id: game.id, name: `Round ${order + 1}`, order })
+        .select()
+        .single();
+      if (error || !data) return false;
+      setGame((g) => ({ ...g, rounds: [...g.rounds, { ...data, categories: [] }] }));
+      setSelected(data.id);
+      return true;
+    });
   }
 
-  async function deleteRound(roundId: string) {
-    if (game.rounds.length <= 1) { toast.error("Game must have at least one round"); return; }
-    const round = game.rounds.find((r) => r.id === roundId);
-    const questions = round?.categories.reduce((n, c) => n + c.questions.length, 0) ?? 0;
-    if (!confirm(`Delete "${round?.name}", its categories and its ${questions} question${questions === 1 ? "" : "s"}? Answers to them are also removed from past sessions' stats.`)) return;
-    const { error } = await supabase.from("rounds").delete().eq("id", roundId);
-    if (error) { toast.error("Failed to delete round"); return; }
-    const remaining = game.rounds.filter((r) => r.id !== roundId);
-    setGame((g) => ({ ...g, rounds: remaining }));
-    setSelectedRoundId(remaining[0]?.id ?? null);
-    toast.success("Round deleted");
+  function deleteRound(r: Round) {
+    confirm({
+      title: `Delete ${r.name} and its ${clues(clueCount(r.categories))}?`,
+      description: "Its categories go too, and past games lose the answers to its clues.",
+      confirm: "Delete",
+      onConfirm: () =>
+        save(async () => {
+          const { error } = await supabase.from("rounds").delete().eq("id", r.id);
+          if (error) return false;
+          const remaining = game.rounds.filter((x) => x.id !== r.id);
+          setGame((g) => ({ ...g, rounds: g.rounds.filter((x) => x.id !== r.id) }));
+          setSelected(remaining[0]?.id ?? null);
+          return true;
+        }),
+    });
   }
 
-  async function updateRoundName(roundId: string, name: string) {
-    const { error } = await supabase.from("rounds").update({ name }).eq("id", roundId);
-    if (error) { toast.error("Failed to update round"); return; }
-    setGame((g) => ({ ...g, rounds: g.rounds.map((r) => r.id === roundId ? { ...r, name } : r) }));
+  function renameRound(id: string, name: string) {
+    mapRounds((r) => (r.id === id ? { ...r, name } : r));
+    void save(async () => !(await supabase.from("rounds").update({ name }).eq("id", id)).error);
   }
 
-  // === Category CRUD ===
-  async function addCategory() {
-    if (!selectedRoundId || !newCategoryName.trim()) return;
-    const order = selectedRound?.categories.length ?? 0;
-
-    const { data, error } = await supabase
-      .from("categories")
-      .insert({ round_id: selectedRoundId, name: newCategoryName.trim(), order })
-      .select()
-      .single();
-
-    if (error || !data) { toast.error("Failed to add category"); return; }
-
-    const newCat = { ...data, questions: [] };
-    setGame((g) => ({
-      ...g,
-      rounds: g.rounds.map((r) =>
-        r.id === selectedRoundId ? { ...r, categories: [...r.categories, newCat] } : r
-      ),
-    }));
-    setNewCategoryName("");
-    setAddingCategory(false);
-    toast.success("Category added");
+  // === Categories ===
+  function addCategory(name: string) {
+    if (!round || !name.trim()) return;
+    const roundId = round.id;
+    const order = round.categories.length;
+    setNewCategory(null);
+    void save(async () => {
+      const { data, error } = await supabase
+        .from("categories")
+        .insert({ round_id: roundId, name: name.trim(), order })
+        .select()
+        .single();
+      if (error || !data) return false;
+      mapRounds((r) => (r.id === roundId ? { ...r, categories: [...r.categories, { ...data, questions: [] }] } : r));
+      return true;
+    });
   }
 
-  async function deleteCategory(categoryId: string) {
-    const category = selectedRound?.categories.find((c) => c.id === categoryId);
-    const questions = category?.questions.length ?? 0;
-    if (!confirm(`Delete "${category?.name}" and its ${questions} question${questions === 1 ? "" : "s"}? Answers to them are also removed from past sessions' stats.`)) return;
-    const { error } = await supabase.from("categories").delete().eq("id", categoryId);
-    if (error) { toast.error("Failed to delete category"); return; }
-    setGame((g) => ({
-      ...g,
-      rounds: g.rounds.map((r) =>
-        r.id === selectedRoundId
-          ? { ...r, categories: r.categories.filter((c) => c.id !== categoryId) }
-          : r
-      ),
-    }));
-    toast.success("Category deleted");
+  function deleteCategory(c: CategoryWithClues) {
+    confirm({
+      title: `Delete category ${c.name} and its ${clues(c.questions.length)}?`,
+      description: "Past games lose the answers to its clues.",
+      confirm: "Delete",
+      onConfirm: () =>
+        save(async () => {
+          const { error } = await supabase.from("categories").delete().eq("id", c.id);
+          if (error) return false;
+          mapRounds((r) => ({ ...r, categories: r.categories.filter((x) => x.id !== c.id) }));
+          return true;
+        }),
+    });
   }
 
-  async function updateCategoryName(categoryId: string, name: string) {
-    const { error } = await supabase.from("categories").update({ name }).eq("id", categoryId);
-    if (error) { toast.error("Failed to update category"); return; }
-    setGame((g) => ({
-      ...g,
-      rounds: g.rounds.map((r) => ({
-        ...r,
-        categories: r.categories.map((c) => c.id === categoryId ? { ...c, name } : c),
-      })),
-    }));
+  function renameCategory(id: string, name: string) {
+    mapCategories((c) => (c.id === id ? { ...c, name } : c));
+    void save(async () => !(await supabase.from("categories").update({ name }).eq("id", id)).error);
   }
 
-  // === Question CRUD ===
-  async function addQuestion(categoryId: string) {
-    const cat = selectedRound?.categories.find((c) => c.id === categoryId);
-    const order = cat?.questions.length ?? 0;
-    const points = (order + 1) * 100;
-
-    const { data, error } = await supabase
-      .from("questions")
-      .insert({ category_id: categoryId, points, order })
-      .select()
-      .single();
-
-    if (error || !data) { toast.error("Failed to add question"); return; }
-
-    setGame((g) => ({
-      ...g,
-      rounds: g.rounds.map((r) => ({
-        ...r,
-        categories: r.categories.map((c) =>
-          c.id === categoryId ? { ...c, questions: [...c.questions, data] } : c
-        ),
-      })),
-    }));
-    setEditingQuestion(data);
+  // === Clues ===
+  function newClue(c: CategoryWithClues) {
+    const order = c.questions.length;
+    setEditing({
+      isNew: true,
+      question: {
+        id: crypto.randomUUID(),
+        category_id: c.id,
+        points: (order + 1) * 100,
+        text: "",
+        answer: "",
+        order,
+        is_double: false,
+        double_type: null,
+        double_max_wager: null,
+        image_url: null,
+        created_at: new Date().toISOString(),
+      },
+    });
   }
 
-  async function saveQuestion(q: Question) {
-    const { error } = await supabase
-      .from("questions")
-      .update({
-        text: q.text,
-        answer: q.answer,
-        points: q.points,
-        is_double: q.is_double,
-        double_type: q.is_double ? q.double_type : null,
-        double_max_wager: q.is_double && q.double_type === "static_max" ? q.double_max_wager : null,
-        image_url: q.image_url ?? null,
-      })
-      .eq("id", q.id);
+  async function saveClue(q: Question) {
+    const fields = {
+      text: q.text,
+      answer: q.answer,
+      points: q.points,
+      is_double: q.is_double,
+      double_type: q.double_type,
+      double_max_wager: q.double_max_wager,
+      image_url: q.image_url,
+    };
+    const isNew = editing?.isNew ?? false;
+    const oldImage = editing?.question.image_url;
+    return save(async () => {
+      const { error } = isNew
+        ? await supabase.from("questions").insert({ ...fields, id: q.id, category_id: q.category_id, order: q.order })
+        : await supabase.from("questions").update(fields).eq("id", q.id);
+      if (error) return false;
 
-    if (error) { toast.error("Failed to save question"); return; }
+      // The dialog only drops an image from its draft. The stored file goes once the clue no longer points at
+      // it, so Cancel never leaves a clue showing a deleted image.
+      const oldPath = oldImage?.split("/question-images/")[1];
+      if (oldPath && oldImage !== q.image_url) await supabase.storage.from("question-images").remove([oldPath]);
 
-    // The dialog only drops an image from its draft. The stored file goes once the question no longer points
-    // at it, so Cancel never leaves a question showing a deleted image.
-    const oldImage = editingQuestion?.image_url;
-    const oldPath = oldImage?.split("/question-images/")[1];
-    if (oldPath && oldImage !== q.image_url) await supabase.storage.from("question-images").remove([oldPath]);
-
-    setGame((g) => ({
-      ...g,
-      rounds: g.rounds.map((r) => ({
-        ...r,
-        categories: r.categories.map((c) => ({
-          ...c,
-          questions: c.questions.map((question) => question.id === q.id ? q : question),
-        })),
-      })),
-    }));
-    setEditingQuestion(null);
-    toast.success("Question saved");
+      mapCategories((c) =>
+        c.id !== q.category_id
+          ? c
+          : { ...c, questions: isNew ? [...c.questions, q] : c.questions.map((x) => (x.id === q.id ? q : x)) }
+      );
+      setEditing(null);
+      return true;
+    });
   }
 
-  async function deleteQuestion(questionId: string, categoryId: string) {
-    const { error } = await supabase.from("questions").delete().eq("id", questionId);
-    if (error) { toast.error("Failed to delete question"); return; }
+  function deleteClue(q: Question, category: string) {
+    const index = game.rounds.flatMap((r) => r.categories).find((c) => c.id === q.category_id)?.questions.indexOf(q) ?? 0;
+    const remove = () =>
+      mapCategories((c) => (c.id === q.category_id ? { ...c, questions: c.questions.filter((x) => x.id !== q.id) } : c));
+    const restore = () =>
+      mapCategories((c) =>
+        c.id !== q.category_id || c.questions.some((x) => x.id === q.id)
+          ? c
+          : { ...c, questions: [...c.questions.slice(0, index), q, ...c.questions.slice(index)] }
+      );
 
-    setGame((g) => ({
-      ...g,
-      rounds: g.rounds.map((r) => ({
-        ...r,
-        categories: r.categories.map((c) =>
-          c.id === categoryId
-            ? { ...c, questions: c.questions.filter((q) => q.id !== questionId) }
-            : c
-        ),
-      })),
-    }));
-    if (editingQuestion?.id === questionId) setEditingQuestion(null);
-    toast.success("Question deleted");
+    remove();
+    const send = () => {
+      clearTimeout(timer);
+      pendingDeletes.current.delete(q.id);
+      void save(async () => {
+        const { error } = await supabase.from("questions").delete().eq("id", q.id);
+        (error ? restore : remove)();
+        return !error;
+      });
+    };
+    const timer = setTimeout(send, UNDO_MS);
+    pendingDeletes.current.set(q.id, send);
+    toast(`Deleted ${category} ${formatDollars(q.points)}`, {
+      duration: UNDO_MS,
+      action: {
+        label: "Undo",
+        onClick: () => {
+          clearTimeout(timer);
+          pendingDeletes.current.delete(q.id);
+          restore();
+        },
+      },
+    });
   }
 
-  // ── Render ──────────────────────────────────────────────────
+  const finalReady = !!game.final_jeopardy_question;
+
   return (
-    <div className="space-y-6">
-      {/* Header */}
-      <div className="flex items-center justify-between">
-        <div className="flex items-center gap-3">
-          <Link href="/admin/dashboard">
-            <Button variant="ghost" size="sm" className="text-white/40 hover:text-white hover:bg-white/5 gap-1.5 -ml-2">
-              <ArrowLeft className="w-4 h-4" />
-              Games
-            </Button>
+    <div className="flex flex-col gap-6">
+      <header className="flex flex-col gap-3 lg:flex-row lg:items-start lg:gap-6">
+        <div className="flex min-w-0 flex-1 flex-col gap-1">
+          <Link href="/admin/dashboard" className={buttonVariants({ variant: "ghost", size: "sm", className: "-ml-3 self-start" })}>
+            <ArrowLeft aria-hidden />
+            Games
           </Link>
-          <div className="h-4 w-px bg-white/15" />
-          <h1 className="font-russo text-lg text-white uppercase tracking-widest">{game.title}</h1>
-          {game.wrong_answer_penalty && (
-            <span className="text-[9px] font-bold uppercase tracking-widest px-2 py-0.5 rounded-full bg-[#FFDB58]/10 text-[#FFDB58]/60 border border-[#FFDB58]/20">Penalty</span>
-          )}
-          {game.final_jeopardy_enabled && (
-            <span className="text-[9px] font-bold uppercase tracking-widest px-2 py-0.5 rounded-full bg-[#FFDB58]/10 text-[#FFDB58]/60 border border-[#FFDB58]/20">Final Jeopardy</span>
-          )}
+          <div className="flex min-w-0 flex-wrap items-center gap-x-3">
+            <EditableName
+              as="h1"
+              value={game.title}
+              renameLabel="Rename game"
+              fieldLabel="Game title"
+              onSave={(title) => updateGame({ title })}
+              className="text-xl leading-7 font-bold text-fg"
+            />
+            {saveLine}
+          </div>
         </div>
-
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-start gap-2">
           <JsonImport
             game={game}
             onImported={(imported) => {
+              setSelected(imported.rounds[game.rounds.length]?.id ?? selected);
               setGame(imported);
-              if (!selectedRoundId) setSelectedRoundId(imported.rounds[0]?.id ?? null);
             }}
           />
-          <SessionLauncher game={game} />
+          <SessionLauncher game={game} className="w-full sm:w-auto sm:max-w-56" />
         </div>
-      </div>
+      </header>
 
-      <div className="flex gap-5">
-        {/* Left sidebar */}
-        <div className="w-64 flex-shrink-0">
-          <div className="rounded-lg border bg-card overflow-hidden">
-            {/* Rounds */}
-            <div className="px-3 py-2.5 border-b border-white/8 flex items-center justify-between">
-              <span className="text-[10px] font-russo text-[#FFDB58]/70 uppercase tracking-widest">Rounds</span>
-              <Button variant="ghost" size="sm" onClick={addRound}
-                className="h-6 w-6 p-0 text-white/30 hover:text-[#FFDB58] hover:bg-[#FFDB58]/10">
-                <Plus className="w-3.5 h-3.5" />
-              </Button>
-            </div>
-            <div className="p-1.5 space-y-0.5">
-              {game.rounds.map((round) => (
-                <RoundItem
-                  key={round.id}
-                  round={round}
-                  isSelected={round.id === selectedRoundId}
-                  onSelect={() => setSelectedRoundId(round.id)}
-                  onDelete={() => deleteRound(round.id)}
-                  onRename={(name) => updateRoundName(round.id, name)}
-                />
+      <div className="flex flex-col gap-6 lg:flex-row lg:items-start">
+        <aside className="flex w-full flex-col gap-6 rounded-lg border border-line bg-ink-850 p-4 lg:sticky lg:top-4 lg:w-72 lg:shrink-0">
+          <nav aria-labelledby="rounds-heading" className="flex flex-col gap-2">
+            <h2 id="rounds-heading" className="text-sm font-semibold text-fg-2">
+              Rounds
+            </h2>
+            <ul className="flex flex-col gap-1">
+              {game.rounds.map((r) => (
+                <li key={r.id}>
+                  <SidebarItem
+                    current={r.id === selected}
+                    onClick={() => setSelected(r.id)}
+                    name={r.name}
+                    meta={`${r.categories.length} ${r.categories.length === 1 ? "category" : "categories"}`}
+                  />
+                </li>
               ))}
-              {game.rounds.length === 0 && (
-                <p className="text-[10px] text-white/20 text-center py-2">No rounds</p>
-              )}
               {game.final_jeopardy_enabled && (
-                <button
-                  onClick={() => setSelectedRoundId("__fj__")}
-                  className={`w-full flex items-center gap-2 px-2.5 py-2 rounded-md text-left transition-all mt-1 border-t border-white/8 pt-2 ${
-                    selectedRoundId === "__fj__"
-                      ? "bg-[#FFDB58]/10 text-[#FFDB58]"
-                      : "text-[#FFDB58]/50 hover:text-[#FFDB58] hover:bg-[#FFDB58]/5"
-                  }`}
-                >
-                  <Star className="w-3 h-3 fill-current flex-shrink-0" />
-                  <span className="text-[10px] font-russo uppercase tracking-widest">Final Jeopardy</span>
-                  {game.final_jeopardy_question && (
-                    <Check className="w-2.5 h-2.5 ml-auto flex-shrink-0 opacity-60" />
-                  )}
-                </button>
+                <li>
+                  <SidebarItem
+                    current={selected === FINAL}
+                    onClick={() => setSelected(FINAL)}
+                    name="Final round"
+                    meta={finalReady ? "Ready" : "No clue yet"}
+                  />
+                </li>
               )}
-            </div>
+            </ul>
+            <Button variant="ghost" onClick={addRound} className="justify-start">
+              <Plus aria-hidden />
+              Add round
+            </Button>
+          </nav>
 
-            {/* Settings */}
-            <div className="border-t border-white/8 px-3 py-2.5">
-              <div className="flex items-center gap-1.5 mb-2.5">
-                <Settings2 className="w-3 h-3 text-[#FFDB58]/50" />
-                <span className="text-[10px] font-russo text-[#FFDB58]/70 uppercase tracking-widest">Settings</span>
-              </div>
-              <div className="space-y-2">
-                <SidebarToggle
-                  label="Wrong Answer Penalty"
-                  enabled={game.wrong_answer_penalty}
-                  onChange={(v) => updateGameSettings({ wrong_answer_penalty: v })}
-                />
-                <SidebarToggle
-                  label="Final Jeopardy"
-                  enabled={game.final_jeopardy_enabled}
-                  onChange={(v) => updateGameSettings({ final_jeopardy_enabled: v })}
-                />
-              </div>
-            </div>
-
-            <TeamsEditor
-              gameId={game.id}
-              teams={game.teams}
-              setTeams={(update) => setGame((g) => ({ ...g, teams: update(g.teams) }))}
+          <section aria-labelledby="settings-heading" className="flex flex-col gap-3">
+            <h2 id="settings-heading" className="text-sm font-semibold text-fg-2">
+              Settings
+            </h2>
+            <Setting
+              label="Wrong answers cost points"
+              hint="A wrong answer takes the clue's value off the team's score."
+              checked={game.wrong_answer_penalty}
+              onChange={(v) => updateGame({ wrong_answer_penalty: v })}
             />
-          </div>
-        </div>
-
-        {/* Main: categories grid or FJ editor */}
-        <div className="flex-1 min-w-0">
-          {selectedRoundId === "__fj__" ? (
-            <FinalJeopardyEditor
-              question={game.final_jeopardy_question ?? null}
-              onSave={updateFinalJeopardyQuestion}
+            <Setting
+              label="Final Jeopardy round"
+              hint="Ends the game with one clue every team bets on."
+              checked={game.final_jeopardy_enabled}
+              onChange={(v) => updateGame({ final_jeopardy_enabled: v })}
             />
-          ) : !selectedRound ? (
-            <div className="rounded-lg border bg-card p-12 text-center" style={{ borderStyle: "dashed" }}>
-              <p className="text-white/30">No rounds yet. Add a round or import JSON to get started.</p>
-            </div>
+          </section>
+
+          <TeamsEditor
+            gameId={game.id}
+            teams={game.teams}
+            setTeams={(update) => setGame((g) => ({ ...g, teams: update(g.teams) }))}
+            save={save}
+            confirm={confirm}
+          />
+        </aside>
+
+        <div className="flex min-w-0 flex-1 flex-col gap-4">
+          {selected === FINAL && game.final_jeopardy_enabled ? (
+            <FinalJeopardyEditor question={game.final_jeopardy_question ?? null} onSave={saveFinal} />
+          ) : !round ? (
+            <Empty title="No rounds yet" text="Add a round, or import a JSON file built from the template.">
+              <Button onClick={addRound}>
+                <Plus aria-hidden />
+                Add round
+              </Button>
+            </Empty>
           ) : (
-            <div className="space-y-4">
-              <div className="flex items-center justify-between">
-                <h2 className="font-russo text-sm text-white/70 uppercase tracking-widest">{selectedRound.name}</h2>
-                {addingCategory ? (
-                  <div className="flex items-center gap-2">
-                    <Input
-                      value={newCategoryName}
-                      onChange={(e) => setNewCategoryName(e.target.value)}
-                      placeholder="Category name"
-                      className="h-8 w-48 text-sm"
-                      onKeyDown={(e) => { if (e.key === "Enter") addCategory(); if (e.key === "Escape") setAddingCategory(false); }}
-                      autoFocus
-                    />
-                    <Button size="sm" onClick={addCategory} className="h-8 px-3 rounded-lg text-xs">Add</Button>
-                    <Button size="sm" variant="ghost" onClick={() => setAddingCategory(false)}
-                      className="h-8 text-white/40 hover:text-white">Cancel</Button>
-                  </div>
-                ) : (
-                  <Button variant="ghost" size="sm" onClick={() => setAddingCategory(true)}
-                    className="gap-1.5 text-xs text-white/40 hover:text-[#FFDB58] hover:bg-[#FFDB58]/5 border border-white/10 hover:border-[#FFDB58]/20 h-8">
-                    <Plus className="w-3.5 h-3.5" />
-                    Add Category
+            <>
+              <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+                <EditableName
+                  key={round.id}
+                  value={round.name}
+                  renameLabel="Rename round"
+                  fieldLabel="Round name"
+                  onSave={(name) => renameRound(round.id, name)}
+                  className="text-xl leading-7 font-bold text-fg"
+                />
+                <div className="flex items-center gap-2 sm:ml-auto">
+                  <Button variant="ghost" size="sm" onClick={() => deleteRound(round)} aria-label={`Delete ${round.name}`}>
+                    <Trash2 aria-hidden />
+                    Delete round
                   </Button>
-                )}
+                  <Button variant="secondary" onClick={() => setNewCategory("")}>
+                    <Plus aria-hidden />
+                    Add category
+                  </Button>
+                </div>
               </div>
 
-              {selectedRound.categories.length === 0 ? (
-                <div className="rounded-lg border bg-card p-12 text-center" style={{ borderStyle: "dashed" }}>
-                  <FileJson className="w-8 h-8 text-white/15 mx-auto mb-3" />
-                  <p className="text-white/30 text-sm mb-1">No categories yet.</p>
-                  <p className="text-white/20 text-xs">Add a category manually or import a JSON file.</p>
-                </div>
+              {newCategory !== null && (
+                <form
+                  className="flex flex-wrap items-center gap-2"
+                  onSubmit={(e) => {
+                    e.preventDefault();
+                    addCategory(newCategory);
+                  }}
+                >
+                  <Input
+                    autoFocus
+                    aria-label="New category name"
+                    placeholder="Category name"
+                    value={newCategory}
+                    onChange={(e) => setNewCategory(e.target.value)}
+                    onKeyDown={(e) => e.key === "Escape" && setNewCategory(null)}
+                    className="w-64 max-w-full"
+                  />
+                  <Button type="submit" disabled={!newCategory.trim()}>
+                    Add
+                  </Button>
+                  <Button type="button" variant="ghost" onClick={() => setNewCategory(null)}>
+                    Cancel
+                  </Button>
+                </form>
+              )}
+
+              {round.categories.length === 0 ? (
+                newCategory === null && (
+                  <Empty title={`No categories in ${round.name} yet`} text="Each category becomes a column on the TV board.">
+                    <Button onClick={() => setNewCategory("")}>
+                      <Plus aria-hidden />
+                      Add category
+                    </Button>
+                  </Empty>
+                )
               ) : (
-                <div className="grid gap-4" style={{ gridTemplateColumns: `repeat(${Math.min(selectedRound.categories.length, 4)}, minmax(0, 1fr))` }}>
-                  {selectedRound.categories.map((category) => (
-                    <CategoryColumn
-                      key={category.id}
-                      category={category}
-                      onDeleteCategory={() => deleteCategory(category.id)}
-                      onRenameCategory={(name) => updateCategoryName(category.id, name)}
-                      onAddQuestion={() => addQuestion(category.id)}
-                      onEditQuestion={setEditingQuestion}
-                      onDeleteQuestion={(qId) => deleteQuestion(qId, category.id)}
-                    />
-                  ))}
+                // One column per category, as on the TV. Past what fits, the board scrolls sideways; a phone
+                // shows one category under another.
+                <div className="-mx-1 overflow-x-auto px-1 pb-2">
+                  <div
+                    className="grid grid-cols-1 items-start gap-3 sm:grid-cols-(--board-columns)"
+                    style={{ "--board-columns": `repeat(${round.categories.length}, minmax(180px, 1fr))` } as React.CSSProperties}
+                  >
+                    {round.categories.map((category) => (
+                      <CategoryColumn
+                        key={category.id}
+                        category={category}
+                        onDeleteCategory={() => deleteCategory(category)}
+                        onRenameCategory={(name) => renameCategory(category.id, name)}
+                        onAddQuestion={() => newClue(category)}
+                        onEditQuestion={(question) => setEditing({ question, isNew: false })}
+                        onDeleteQuestion={(q) => deleteClue(q, category.name)}
+                      />
+                    ))}
+                  </div>
                 </div>
               )}
-            </div>
+            </>
           )}
         </div>
       </div>
 
-      {/* Question editor dialog */}
-      {editingQuestion && (
+      {editing && (
         <QuestionEditor
-          question={editingQuestion}
-          onSave={saveQuestion}
-          onClose={() => setEditingQuestion(null)}
+          question={editing.question}
+          isNew={editing.isNew}
+          category={game.rounds.flatMap((r) => r.categories).find((c) => c.id === editing.question.category_id)?.name ?? ""}
+          onSave={saveClue}
+          onClose={() => setEditing(null)}
         />
       )}
-
+      {confirmDialog}
     </div>
   );
 }
 
-function SidebarToggle({
-  label, enabled, onChange,
-}: {
-  label: string; enabled: boolean; onChange: (v: boolean) => void;
-}) {
+function SidebarItem({ current, onClick, name, meta }: { current: boolean; onClick: () => void; name: string; meta: string }) {
   return (
-    <div
-      onClick={() => onChange(!enabled)}
-      className="flex items-center gap-2 cursor-pointer group"
-    >
-      <div className={`w-4 h-4 rounded border flex items-center justify-center flex-shrink-0 transition-all ${
-        enabled ? "bg-[#FFDB58] border-[#FFDB58]" : "border-white/20 bg-transparent group-hover:border-white/40"
-      }`}>
-        {enabled && <Check className="w-2.5 h-2.5 text-[#191970]" />}
-      </div>
-      <span className="text-[10px] text-white/50 group-hover:text-white/70 transition-colors">{label}</span>
-    </div>
-  );
-}
-
-function RoundItem({
-  round, isSelected, onSelect, onDelete, onRename,
-}: {
-  round: Round & { categories: Category[] };
-  isSelected: boolean;
-  onSelect: () => void;
-  onDelete: () => void;
-  onRename: (name: string) => void;
-}) {
-  const [editing, setEditing] = useState(false);
-  const [name, setName] = useState(round.name);
-
-  function handleBlur() {
-    setEditing(false);
-    if (name.trim() && name !== round.name) onRename(name.trim());
-  }
-
-  return (
-    <div
-      className={`group flex items-center gap-1.5 px-2.5 py-2 rounded-lg cursor-pointer transition-all ${
-        isSelected
-          ? "bg-[#FFDB58]/10 border border-[#FFDB58]/25 shadow-[0_0_8px_rgba(255,219,88,0.1)]"
-          : "hover:bg-white/5 border border-transparent"
+    <button
+      type="button"
+      aria-current={current ? "page" : undefined}
+      onClick={onClick}
+      className={`flex min-h-10 w-full items-center gap-2 rounded-md px-3 py-2 text-left transition-[background-color,box-shadow] duration-150 ease-out ${
+        current ? "bg-ink-700 shadow-[inset_0_0_0_2px_var(--color-gold)]" : "hover:bg-ink-800"
       }`}
-      onClick={() => { if (!editing) onSelect(); }}
     >
-      {editing ? (
-        <Input
-          value={name}
-          onChange={(e) => setName(e.target.value)}
-          onBlur={handleBlur}
-          onKeyDown={(e) => { if (e.key === "Enter") handleBlur(); if (e.key === "Escape") { setName(round.name); setEditing(false); } }}
-          className="h-6 text-xs px-1.5 flex-1"
-          autoFocus
-          onClick={(e) => e.stopPropagation()}
-        />
-      ) : (
-        <>
-          <ChevronRight className={`w-3 h-3 flex-shrink-0 transition-transform ${isSelected ? "rotate-90 text-[#FFDB58]" : "text-white/20"}`} />
-          <span className={`text-xs font-russo uppercase tracking-wide truncate flex-1 ${isSelected ? "text-[#FFDB58]" : "text-white/60"}`}>{round.name}</span>
-          <span className={`text-[10px] flex-shrink-0 ${isSelected ? "text-[#FFDB58]/60" : "text-white/20"}`}>{round.categories.length}</span>
-          <button onClick={(e) => { e.stopPropagation(); setEditing(true); }}
-            className="opacity-0 group-hover:opacity-100 transition-opacity">
-            <Pencil className="w-2.5 h-2.5 text-white/30 hover:text-white/70" />
-          </button>
-          <button onClick={(e) => { e.stopPropagation(); onDelete(); }}
-            className="opacity-0 group-hover:opacity-100 transition-opacity">
-            <Trash2 className="w-2.5 h-2.5 text-white/30 hover:text-red-400" />
-          </button>
-        </>
-      )}
+      <span className="min-w-0 flex-1 truncate text-sm font-semibold text-fg">{name}</span>
+      <span className="shrink-0 text-[13px] text-fg-3">{meta}</span>
+    </button>
+  );
+}
+
+function Setting({ label, hint, checked, onChange }: { label: string; hint: string; checked: boolean; onChange: (v: boolean) => void }) {
+  const id = `setting-${label.replace(/\W+/g, "-").toLowerCase()}`;
+  return (
+    <div className="flex items-start justify-between gap-3">
+      <div className="flex flex-col gap-0.5">
+        <label htmlFor={id} className="cursor-pointer text-sm font-semibold text-fg">
+          {label}
+        </label>
+        <p id={`${id}-hint`} className="text-[13px] leading-[18px] text-fg-3">
+          {hint}
+        </p>
+      </div>
+      <Switch id={id} checked={checked} onChange={(e) => onChange(e.target.checked)} aria-describedby={`${id}-hint`} className="mt-0.5" />
+    </div>
+  );
+}
+
+function Empty({ title, text, children }: { title: string; text: string; children: React.ReactNode }) {
+  return (
+    <div className="flex flex-col items-center gap-3 rounded-lg border border-dashed border-line-strong px-6 py-12 text-center">
+      <p className="text-lg font-bold text-fg">{title}</p>
+      <p className="text-base text-fg-2">{text}</p>
+      {children}
     </div>
   );
 }

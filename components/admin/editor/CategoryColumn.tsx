@@ -1,9 +1,14 @@
 "use client";
 
-import { useState } from "react";
+import { ImageIcon, Plus, Trash2 } from "lucide-react";
 import { Category, Question } from "@/lib/types";
-import { Input } from "@/components/ui/input";
-import { Plus, Trash2, Pencil, Star } from "lucide-react";
+import { formatDollars } from "@/lib/game-utils";
+import { Button } from "@/components/ui/button";
+import EditableName from "./EditableName";
+
+// Controls that show on hover, stay while anything in their group has focus, and always show on touch
+// screens, where there is no hover.
+const REVEAL = "opacity-0 transition-opacity duration-150 focus-visible:opacity-100 [@media(hover:none)]:opacity-100";
 
 export default function CategoryColumn({
   category, onDeleteCategory, onRenameCategory, onAddQuestion, onEditQuestion, onDeleteQuestion,
@@ -13,75 +18,81 @@ export default function CategoryColumn({
   onRenameCategory: (name: string) => void;
   onAddQuestion: () => void;
   onEditQuestion: (q: Question) => void;
-  onDeleteQuestion: (id: string) => void;
+  onDeleteQuestion: (q: Question) => void;
 }) {
-  const [editingName, setEditingName] = useState(false);
-  const [name, setName] = useState(category.name);
-
-  function handleNameBlur() {
-    setEditingName(false);
-    if (name.trim() && name !== category.name) onRenameCategory(name.trim());
-  }
-
   return (
-    <div className="rounded-xl overflow-hidden border border-white/8 shadow-lg">
-      <div className="p-3 group relative" style={{ background: "linear-gradient(180deg, #0A0A3E 0%, #0D1565 100%)" }}>
-        <div className="absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-[#FFDB58]/30 to-transparent" />
-        <div className="flex items-center justify-between gap-2">
-          {editingName ? (
-            <Input value={name} onChange={(e) => setName(e.target.value)}
-              onBlur={handleNameBlur}
-              onKeyDown={(e) => { if (e.key === "Enter") handleNameBlur(); }}
-              className="h-7 text-xs px-2 flex-1 font-russo uppercase tracking-wider"
-              autoFocus />
-          ) : (
-            <h3 className="text-xs font-russo text-white uppercase tracking-widest truncate flex-1 cursor-pointer"
-              onDoubleClick={() => setEditingName(true)}>
-              {category.name}
-            </h3>
-          )}
-          <div className="flex items-center gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
-            <button onClick={() => setEditingName(true)}>
-              <Pencil className="w-2.5 h-2.5 text-white/50 hover:text-white" />
-            </button>
-            <button onClick={onDeleteCategory}>
-              <Trash2 className="w-2.5 h-2.5 text-white/50 hover:text-red-400" />
-            </button>
-          </div>
-        </div>
-      </div>
+    <section aria-label={category.name} className="group/cat flex min-w-0 flex-col rounded-lg border border-line bg-ink-850">
+      <header className="flex min-h-12 items-center gap-1 border-b border-line py-1 pr-1 pl-3">
+        <EditableName
+          as="h3"
+          compact
+          value={category.name}
+          renameLabel={`Rename category ${category.name}`}
+          fieldLabel="Category name"
+          onSave={onRenameCategory}
+          className="text-[15px] font-bold text-fg"
+          buttonClassName={`${REVEAL} group-hover/cat:opacity-100 group-focus-within/cat:opacity-100`}
+        />
+        <Button
+          variant="ghost"
+          size="icon"
+          aria-label={`Delete category ${category.name}`}
+          onClick={onDeleteCategory}
+          className={`ml-auto size-8 shrink-0 pointer-coarse:size-10 ${REVEAL} group-hover/cat:opacity-100 group-focus-within/cat:opacity-100`}
+        >
+          <Trash2 aria-hidden />
+        </Button>
+      </header>
 
-      <div className="p-2 space-y-1.5 bg-[#0A0F35]">
+      <ul className="flex flex-col gap-1.5 p-2">
         {category.questions.map((q) => (
-          <QuestionTileAdmin key={q.id} question={q}
-            onEdit={() => onEditQuestion(q)}
-            onDelete={() => onDeleteQuestion(q.id)} />
+          <li key={q.id} className="group/clue relative">
+            <button
+              type="button"
+              onClick={() => onEditQuestion(q)}
+              className="flex w-full flex-col gap-1 rounded-md border border-transparent bg-ink-800 px-3 py-2.5 text-left transition-[background-color,border-color] duration-150 ease-out hover:border-line-strong hover:bg-ink-700"
+            >
+              <span className="flex items-center gap-2 pr-8">
+                <span className="font-russo text-base leading-5 text-gold tabular-nums">{formatDollars(q.points)}</span>
+                {q.image_url && (
+                  <>
+                    <ImageIcon aria-hidden className="size-4 text-fg-3" />
+                    <span className="sr-only">, with a picture</span>
+                  </>
+                )}
+                {q.is_double && (
+                  <span className="rounded-sm bg-gold px-1.5 text-xs leading-[18px] font-bold text-on-gold">
+                    2×<span className="sr-only"> double points</span>
+                  </span>
+                )}
+              </span>
+              <span className={`line-clamp-2 text-sm leading-5 ${q.text ? "text-fg-2" : "text-fg-3"}`}>
+                {q.text || "No clue written yet"}
+              </span>
+            </button>
+            <Button
+              variant="ghost"
+              size="icon"
+              aria-label={`Delete ${category.name} ${formatDollars(q.points)} clue`}
+              onClick={() => onDeleteQuestion(q)}
+              className={`absolute top-1 right-1 size-8 ${REVEAL} group-hover/clue:opacity-100 group-focus-within/clue:opacity-100`}
+            >
+              <Trash2 aria-hidden />
+            </Button>
+          </li>
         ))}
-        <button onClick={onAddQuestion}
-          className="w-full py-2.5 rounded-lg border border-dashed border-white/10 text-white/25 text-xs hover:border-[#FFDB58]/30 hover:text-[#FFDB58]/50 transition-all flex items-center justify-center gap-1">
-          <Plus className="w-3 h-3" />
-          Add Question
-        </button>
-      </div>
-    </div>
-  );
-}
-
-function QuestionTileAdmin({ question, onEdit, onDelete }: { question: Question; onEdit: () => void; onDelete: () => void }) {
-  return (
-    <div
-      className="group flex items-center justify-between px-3 py-2 rounded-lg bg-white/3 hover:bg-[#0A0A3E]/30 cursor-pointer border border-transparent hover:border-[#FFDB58]/15 transition-all"
-      onClick={onEdit}
-    >
-      <div className="flex items-center gap-2 min-w-0">
-        <span className="text-sm font-russo text-[#FFDB58] flex-shrink-0">${question.points}</span>
-        {question.is_double && <Star className="w-3 h-3 text-[#FFDB58] fill-[#FFDB58] flex-shrink-0" />}
-        <span className="text-xs text-white/40 truncate">{question.text || "No text set"}</span>
-      </div>
-      <button onClick={(e) => { e.stopPropagation(); onDelete(); }}
-        className="opacity-0 group-hover:opacity-100 ml-2 flex-shrink-0">
-        <Trash2 className="w-3 h-3 text-white/30 hover:text-red-400" />
-      </button>
-    </div>
+        <li>
+          <button
+            type="button"
+            onClick={onAddQuestion}
+            aria-label={`Add clue to ${category.name}`}
+            className="flex h-11 w-full items-center justify-center gap-1.5 rounded-md border border-dashed border-line-strong text-sm font-semibold text-fg-2 transition-colors duration-150 ease-out hover:border-gold hover:text-fg"
+          >
+            <Plus aria-hidden className="size-4" />
+            Add clue
+          </button>
+        </li>
+      </ul>
+    </section>
   );
 }

@@ -4,7 +4,7 @@ import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Star } from "lucide-react";
+import { Textarea } from "@/components/ui/textarea";
 import { FinalJeopardyQuestion } from "@/lib/types";
 
 export default function FinalJeopardyEditor({
@@ -12,68 +12,76 @@ export default function FinalJeopardyEditor({
   onSave,
 }: {
   question: FinalJeopardyQuestion | null;
-  onSave: (data: FinalJeopardyQuestion | null) => Promise<void>;
+  onSave: (data: FinalJeopardyQuestion) => Promise<boolean>;
 }) {
   const [category, setCategory] = useState(question?.category ?? "");
   const [text, setText] = useState(question?.text ?? "");
   const [answer, setAnswer] = useState(question?.answer ?? "");
   const [saving, setSaving] = useState(false);
 
-  async function handleSave() {
-    if (!category.trim() || !text.trim() || !answer.trim()) {
-      return;
-    }
+  const draft = { category: category.trim(), text: text.trim(), answer: answer.trim() };
+  const missing = [!draft.category && "category", !draft.text && "clue", !draft.answer && "answer"].filter((w) => w !== false);
+  const missingList = missing.length > 1 ? `${missing.slice(0, -1).join(", ")} and ${missing.at(-1)}` : missing[0];
+  const unchanged =
+    question !== null && draft.category === question.category && draft.text === question.text && draft.answer === question.answer;
+
+  async function save() {
     setSaving(true);
-    await onSave({ category: category.trim(), text: text.trim(), answer: answer.trim() });
+    await onSave(draft);
     setSaving(false);
   }
 
   return (
-    <div className="rounded-lg border bg-card p-6 space-y-5">
-      <div className="flex items-center gap-2 mb-1">
-        <Star className="w-4 h-4 text-[#FFDB58] fill-[#FFDB58]" />
-        <h2 className="font-russo text-sm text-[#FFDB58] uppercase tracking-widest">Final Jeopardy</h2>
-      </div>
-      <p className="text-xs text-white/30 -mt-3">
-        Category shown during wagering. Question revealed after all wagers are placed.
-      </p>
-
-      <div className="space-y-1.5">
-        <Label className="text-[10px] font-russo text-white/50 uppercase tracking-widest">Category</Label>
-        <Input
-          value={category}
-          onChange={(e) => setCategory(e.target.value)}
-          placeholder="e.g. World History"
-        />
+    <section aria-labelledby="final-heading" className="flex max-w-2xl flex-col gap-5 rounded-lg border border-line bg-ink-850 p-5">
+      <div className="flex flex-col gap-1">
+        <h2 id="final-heading" className="text-xl font-bold text-fg">
+          Final round
+        </h2>
+        <p className="text-base text-fg-2">
+          The TV shows the category while teams bet, then the clue. Every team answers, and each bet is won or lost.
+        </p>
       </div>
 
-      <div className="space-y-1.5">
-        <Label className="text-[10px] font-russo text-white/50 uppercase tracking-widest">Question</Label>
-        <textarea
+      <div className="flex flex-col gap-2">
+        <Label htmlFor="final-category">Category</Label>
+        <Input id="final-category" value={category} onChange={(e) => setCategory(e.target.value)} placeholder="World History" />
+      </div>
+      <div className="flex flex-col gap-2">
+        <Label htmlFor="final-clue">Clue</Label>
+        <Textarea
+          id="final-clue"
           value={text}
           onChange={(e) => setText(e.target.value)}
-          placeholder="This battle in 1815 ended Napoleon's rule..."
+          placeholder="This 1815 battle ended Napoleon's rule."
           rows={4}
-          className="w-full rounded-lg px-3 py-2.5 text-sm text-white bg-[#0A0A3E] border border-white/10 focus:border-[#FFDB58]/40 focus:outline-none focus:ring-0 resize-none placeholder:text-white/20 transition-colors"
         />
       </div>
-
-      <div className="space-y-1.5">
-        <Label className="text-[10px] font-russo text-white/50 uppercase tracking-widest">Answer</Label>
+      <div className="flex flex-col gap-2">
+        <Label htmlFor="final-answer">Answer</Label>
         <Input
+          id="final-answer"
           value={answer}
           onChange={(e) => setAnswer(e.target.value)}
           placeholder="The Battle of Waterloo"
+          aria-describedby="final-answer-hint"
         />
+        <p id="final-answer-hint" className="text-sm text-fg-3">
+          Only you see this, on your phone.
+        </p>
       </div>
 
-      <Button
-        onClick={handleSave}
-        disabled={saving || !category.trim() || !text.trim() || !answer.trim()}
-        className="h-10 px-6 rounded-lg font-russo uppercase tracking-widest text-sm disabled:opacity-40"
-      >
-        {saving ? "Saving..." : question ? "Update Final Jeopardy" : "Save Final Jeopardy"}
-      </Button>
-    </div>
+      <div className="flex flex-wrap items-center gap-3">
+        <Button onClick={save} disabled={saving || missing.length > 0 || unchanged} aria-busy={saving || undefined}>
+          {saving ? "Saving…" : "Save final round"}
+        </Button>
+        <p aria-live="polite" className="text-sm text-fg-3">
+          {missing.length > 0
+            ? `Add the ${missingList} to save.`
+            : unchanged
+              ? "No changes to save."
+              : null}
+        </p>
+      </div>
+    </section>
   );
 }
