@@ -250,6 +250,22 @@ export type Database = {
         };
         Relationships: [];
       };
+      account_requests: {
+        Row: {
+          id: string;
+          name: string;
+          email: string;
+          created_at: string;
+        };
+        Insert: {
+          id?: string;
+          name: string;
+          email: string;
+          created_at?: string;
+        };
+        Update: Record<string, never>;
+        Relationships: [];
+      };
     };
     Views: Record<string, never>;
     Functions: {

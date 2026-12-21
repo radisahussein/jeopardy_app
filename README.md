@@ -9,6 +9,9 @@ move within a moment, with no buzzers or player app to set up.
 
 ## What it does
 
+Signed-out visitors to `/` see a homepage with a playable sample game and a request-an-account form; signed-in hosts
+are sent on to `/admin/dashboard`.
+
 - **Build games** at `/admin`: rounds, categories and clues, each with an optional image (up to 10 MB), a
   wrong-answer penalty, double-points clues, 2 to 8 teams and an optional Final Jeopardy round.
 - **Import a game** from a JSON file, or start from the downloadable template.
@@ -117,7 +120,9 @@ The stack's API listens on port 54421 and Postgres on 54422, so it can run besid
 Put the project's URL and anon key in `.env.local` (they are inlined at build time, so build after setting them),
 then apply every file in `supabase/migrations/` in order, for example with `supabase db push`. The app expects
 all of them: `007` builds the public board the TV reads, `008` and `013` judge Final Jeopardy, `009` runs
-imports, and `012` adds the bets on the TV. Never load `supabase/seed.sql` there; it creates a demo account with a
+imports, `012` adds the bets on the TV, and `015` stores the account requests the homepage form collects. Read the requests in the table `account_requests` and add each person as a user in the Supabase dashboard. To
+turn on the Cloudflare Turnstile bot check on that form, set `NEXT_PUBLIC_TURNSTILE_SITE_KEY` and
+`TURNSTILE_SECRET_KEY`; without them only a hidden trap field guards it. Never load `supabase/seed.sql` there; it creates a demo account with a
 known password.
 
 ## JSON import format
