@@ -225,7 +225,7 @@ export default function GameEditor({ game: initialGame }: Props) {
           <Link href="/admin/dashboard">
             <Button variant="ghost" size="sm" className="text-white/40 hover:text-white hover:bg-white/5 gap-1.5 -ml-2">
               <ArrowLeft className="w-4 h-4" />
-              Dashboard
+              Games
             </Button>
           </Link>
           <div className="h-4 w-px bg-white/15" />

@@ -14,12 +14,11 @@ export default async function AdminLayout({
     redirect("/login");
   }
 
+  // Pages set their own width: the dashboard and results are centred, the editor uses the full screen.
   return (
-    <div className="min-h-screen bg-[#191970]">
+    <>
       <AdminNav userEmail={user.email ?? ""} />
-      <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
-        {children}
-      </main>
-    </div>
+      <main className="flex-1 px-4 py-8 sm:px-6 lg:px-8">{children}</main>
+    </>
   );
 }

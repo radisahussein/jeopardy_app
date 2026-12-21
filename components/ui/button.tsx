@@ -4,7 +4,7 @@ import { cva, type VariantProps } from "class-variance-authority"
 import { cn } from "@/lib/utils"
 
 // A busy button (aria-busy) keeps its colours while it is disabled; only an unavailable one turns to ink.
-const buttonVariants = cva(
+const buttonClasses = cva(
   "inline-flex shrink-0 items-center justify-center gap-2 rounded-md border border-transparent font-bold whitespace-nowrap select-none transition-[transform,background-color,border-color,color] duration-150 ease-out motion-safe:active:scale-[0.97] disabled:pointer-events-none disabled:not-aria-busy:border-line disabled:not-aria-busy:bg-ink-850 disabled:not-aria-busy:text-fg-off [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
   {
     variants: {
@@ -31,16 +31,24 @@ const buttonVariants = cva(
   }
 )
 
+/**
+ * Classes for a link that looks like a button. cva only joins strings, so this runs them through cn():
+ * without it the base's transparent border and a variant's border colour would both apply.
+ */
+function buttonVariants(props?: Parameters<typeof buttonClasses>[0]) {
+  return cn(buttonClasses(props))
+}
+
 function Button({
   className,
   variant,
   size,
   ...props
-}: ButtonPrimitive.Props & VariantProps<typeof buttonVariants>) {
+}: ButtonPrimitive.Props & VariantProps<typeof buttonClasses>) {
   return (
     <ButtonPrimitive
       data-slot="button"
-      className={cn(buttonVariants({ variant, size, className }))}
+      className={cn(buttonClasses({ variant, size, className }))}
       {...props}
     />
   )
