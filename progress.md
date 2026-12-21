@@ -10,13 +10,16 @@ Next.js 16 App Router · Supabase (Realtime via postgres_changes) · Framer Moti
 ### Core Game Flow
 - [x] Auth (Supabase email/password, middleware guard on `/admin`)
 - [x] Game CRUD — create, edit, delete
-- [x] Round / Category / Question editor (inline, sidebar nav)
-- [x] Team management (name + color picker)
-- [x] Session creation → generates Run URL + Board URL
+- [x] Round / Category / Question editor: rounds, settings and teams in a sidebar, one column per category as on the TV; on a phone the sidebar sits above the board and each category takes a row
+- [x] Rename and delete controls are labelled and always visible on touch screens; deleting a round or category asks first with its clue count; a deleted clue can be undone for 5 s before the delete is sent
+- [x] One save line in the editor header (Saving, Saved, or Couldn't save with Retry) instead of toasts
+- [x] Clue dialog: clue, answer, value, image (drag and drop, up to 10 MB), double points; Ctrl/Cmd+Enter saves; a new clue is stored only once saved
+- [x] Team management (name + eight colour presets, 2 to 8 teams)
+- [x] Session creation → launch dialog with the Board URL (for the TV) and Run URL (for the host's phone), each with Copy link
 - [x] Board updates via Supabase Realtime (postgres_changes on `game_sessions` + `session_teams`)
 
 ### Question Flow
-- [x] Admin selects question from mini-grid or dropdown
+- [x] Run panel built for one hand on a phone: scores, the round's clue grid and a sticky action bar; played clues say so
 - [x] Board transitions: `board → question → resolved`
 - [x] Multi-attempt answering — any team can buzz in, wrong answers stay open
 - [x] `attempts[]` array tracks per-team guess history in board_state
@@ -35,17 +38,17 @@ Next.js 16 App Router · Supabase (Realtime via postgres_changes) · Framer Moti
 ### Double Points
 - [x] `is_double` flag on questions
 - [x] Types: `wagerable` (team chooses wager) / `static_max` (capped wager)
-- [x] Wager flow: admin enters wager → board shows wager screen → judged
+- [x] Wager flow: admin names the team that picked the clue (the board shows it) → enters the wager → board shows wager screen → judged
 - [x] Star indicator hidden from player board (surprise element preserved)
 
 ### Final Jeopardy
 - [x] `final_jeopardy_enabled` toggle on game settings
 - [x] `final_jeopardy_question` JSONB column on `games` table
-- [x] Admin editor: Category / Question text / Answer fields in GameEditor sidebar
+- [x] Admin editor: Category / Question text / Answer fields under the Final round entry in the editor's round list
 - [x] JSON import supports `final_jeopardy` field at root level
 - [x] Board screens: `final_wager` → `final_question` → `final_reveal`
 - [x] Reveal shows each team's bet and verdict as the host judges it (needs migration `012_board_bets.sql`)
-- [x] Admin run panel shows question reference card during final phases
+- [x] Admin run panel steps through bets, clue and judging; a verdict can be changed until the game ends (needs migration `013_final_jeopardy_change_verdict.sql`)
 - [x] Final wager state hydrated from DB on page load/refresh (survives admin reconnect)
 
 ### Score Display (Player Board)

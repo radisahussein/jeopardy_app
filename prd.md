@@ -48,14 +48,14 @@ Offline trivia hosting tool. Admin creates games, hosts live sessions from phone
 
 ### Double Points Flow
 1. Admin selects double question → board shows wager screen
-2. Admin enters wager amount → board confirms
+2. Admin names the team that picked it (board shows that team), then enters its wager → board confirms
 3. Question revealed, judged, score updated by wager
 
 ### Final Jeopardy Flow
 1. Admin triggers Final Jeopardy → board shows category name only
 2. All teams submit wager (admin enters per team on run panel)
 3. Admin advances → board shows full question text
-4. Teams answer (off-screen), admin judges each team correct/wrong
+4. Teams answer (off-screen), admin judges each team correct/wrong, and can change a verdict until the game ends
 5. Board reveals answer → scores update → transition to leaderboard
 
 ### Player Board Display
