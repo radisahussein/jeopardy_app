@@ -30,7 +30,7 @@ export default function CategoryColumn({
           renameLabel={`Rename category ${category.name}`}
           fieldLabel="Category name"
           onSave={onRenameCategory}
-          className="text-[15px] font-bold text-fg"
+          className="truncate text-base font-bold text-fg"
           buttonClassName={`${REVEAL} group-hover/cat:opacity-100 group-focus-within/cat:opacity-100`}
         />
         <Button

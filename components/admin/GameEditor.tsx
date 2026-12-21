@@ -253,7 +253,7 @@ export default function GameEditor({ game: initialGame }: Props) {
               renameLabel="Rename game"
               fieldLabel="Game title"
               onSave={(title) => updateGame({ title })}
-              className="text-xl leading-7 font-bold text-fg"
+              className="font-russo text-title break-words text-fg uppercase"
             />
             {saveLine}
           </div>
@@ -350,7 +350,7 @@ export default function GameEditor({ game: initialGame }: Props) {
                   renameLabel="Rename round"
                   fieldLabel="Round name"
                   onSave={(name) => renameRound(round.id, name)}
-                  className="text-xl leading-7 font-bold text-fg"
+                  className="truncate text-xl leading-7 font-bold text-fg"
                 />
                 <div className="flex items-center gap-2 sm:ml-auto">
                   <Button variant="ghost" size="sm" onClick={() => deleteRound(round)} aria-label={`Delete ${round.name}`}>
@@ -451,7 +451,7 @@ function SidebarItem({ current, onClick, name, meta }: { current: boolean; onCli
       }`}
     >
       <span className="min-w-0 flex-1 truncate text-sm font-semibold text-fg">{name}</span>
-      <span className="shrink-0 text-[13px] text-fg-3">{meta}</span>
+      <span className="shrink-0 text-xs text-fg-3">{meta}</span>
     </button>
   );
 }
@@ -464,7 +464,7 @@ function Setting({ label, hint, checked, onChange }: { label: string; hint: stri
         <label htmlFor={id} className="cursor-pointer text-sm font-semibold text-fg">
           {label}
         </label>
-        <p id={`${id}-hint`} className="text-[13px] leading-[18px] text-fg-3">
+        <p id={`${id}-hint`} className="text-xs text-fg-3">
           {hint}
         </p>
       </div>

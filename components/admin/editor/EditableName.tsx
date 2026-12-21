@@ -77,7 +77,8 @@ export default function EditableName({
 
   return (
     <div className="flex min-w-0 items-center gap-2">
-      <Heading className={cn("min-w-0 truncate", className)}>{value}</Heading>
+      {/* A plain string, not cn(): tailwind-merge reads text-title as a colour and would drop it beside text-fg. */}
+      <Heading className={`min-w-0 ${className ?? ""}`}>{value}</Heading>
       <Button
         ref={button}
         variant="ghost"
