@@ -1,5 +1,7 @@
 // The JSON import file (format in prd.md and public/jeopardy-template.json), checked before the editor
 // sends it to the import_game database function.
+import type { FinalJeopardyQuestion } from "./types.ts";
+
 interface ImportQuestion {
   text: string;
   answer?: string;
@@ -10,8 +12,7 @@ interface ImportQuestion {
 }
 interface ImportCategory { name: string; questions: ImportQuestion[] }
 interface ImportRound { name: string; categories: ImportCategory[] }
-interface ImportFinalJeopardy { category: string; text: string; answer: string }
-export interface ImportData { rounds: ImportRound[]; final_jeopardy?: ImportFinalJeopardy }
+export interface ImportData { rounds: ImportRound[]; final_jeopardy?: FinalJeopardyQuestion }
 
 export function validateImportData(raw: unknown): ImportData {
   if (!raw || typeof raw !== "object") throw new Error("Invalid JSON: expected an object");

@@ -16,7 +16,7 @@ export type Database = {
           title: string;
           wrong_answer_penalty: boolean;
           final_jeopardy_enabled: boolean;
-          final_jeopardy_question: { category: string; text: string; answer: string } | null;
+          final_jeopardy_question: FinalJeopardyQuestion | null;
           created_at: string;
           updated_at: string;
         };
@@ -26,7 +26,7 @@ export type Database = {
           title: string;
           wrong_answer_penalty?: boolean;
           final_jeopardy_enabled?: boolean;
-          final_jeopardy_question?: { category: string; text: string; answer: string } | null;
+          final_jeopardy_question?: FinalJeopardyQuestion | null;
           created_at?: string;
           updated_at?: string;
         };
@@ -36,7 +36,7 @@ export type Database = {
           title?: string;
           wrong_answer_penalty?: boolean;
           final_jeopardy_enabled?: boolean;
-          final_jeopardy_question?: { category: string; text: string; answer: string } | null;
+          final_jeopardy_question?: FinalJeopardyQuestion | null;
           updated_at?: string;
         };
         Relationships: [];
@@ -283,6 +283,8 @@ export type Database = {
   };
 };
 
+export type FinalJeopardyQuestion = { category: string; text: string; answer: string };
+
 // BoardState type (stored as JSON in DB)
 export type BoardState = {
   screen:
@@ -319,7 +321,6 @@ export type GameSession = Omit<Database["public"]["Tables"]["game_sessions"]["Ro
 };
 export type SessionTeam = Database["public"]["Tables"]["session_teams"]["Row"];
 export type QuestionAttempt = Database["public"]["Tables"]["question_attempts"]["Row"];
-export type FinalJeopardySubmission = Database["public"]["Tables"]["final_jeopardy_submissions"]["Row"];
 
 // Composed session team type used across components and pages
 export type SessionTeamWithTeam = SessionTeam & { team: Team };

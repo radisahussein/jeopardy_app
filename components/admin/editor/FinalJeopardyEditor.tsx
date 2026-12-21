@@ -5,13 +5,14 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Star } from "lucide-react";
+import { FinalJeopardyQuestion } from "@/lib/types";
 
 export default function FinalJeopardyEditor({
   question,
   onSave,
 }: {
-  question: { category: string; text: string; answer: string } | null;
-  onSave: (data: { category: string; text: string; answer: string } | null) => Promise<void>;
+  question: FinalJeopardyQuestion | null;
+  onSave: (data: FinalJeopardyQuestion | null) => Promise<void>;
 }) {
   const [category, setCategory] = useState(question?.category ?? "");
   const [text, setText] = useState(question?.text ?? "");

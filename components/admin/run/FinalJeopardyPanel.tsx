@@ -1,4 +1,4 @@
-import { SessionTeamWithTeam, BoardState } from "@/lib/types";
+import { SessionTeamWithTeam, BoardState, FinalJeopardyQuestion } from "@/lib/types";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { formatDollars } from "@/lib/game-utils";
@@ -16,7 +16,7 @@ export default function FinalJeopardyPanel({
   onJudge: (teamId: string, isCorrect: boolean) => void;
   onReveal: () => void;
   onEnd: () => void;
-  finalQuestion: { category: string; text: string; answer: string } | null;
+  finalQuestion: FinalJeopardyQuestion | null;
   finalVerdicts: Record<string, boolean>;
 }) {
   const screen = boardState.screen;

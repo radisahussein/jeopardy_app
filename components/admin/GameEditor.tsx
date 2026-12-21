@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { createClient } from "@/lib/supabase/client";
-import { GameWithRounds, Round, Category, Question } from "@/lib/types";
+import { GameWithRounds, Round, Category, Question, FinalJeopardyQuestion } from "@/lib/types";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { toast } from "sonner";
@@ -36,7 +36,7 @@ export default function GameEditor({ game: initialGame }: Props) {
     if (fields.final_jeopardy_enabled) setSelectedRoundId("__fj__");
   }
 
-  async function updateFinalJeopardyQuestion(data: { category: string; text: string; answer: string } | null) {
+  async function updateFinalJeopardyQuestion(data: FinalJeopardyQuestion | null) {
     const { error } = await supabase
       .from("games")
       .update({ final_jeopardy_question: data })
