@@ -1,189 +1,198 @@
 "use client";
 
-import { useState, useRef } from "react";
+import { useRef, useState } from "react";
+import { Download, Upload } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 import { GameWithRounds, Json } from "@/lib/types";
 import { sortGame } from "@/lib/game-utils";
 import { ImportData, validateImportData } from "@/lib/game-import";
-import { Button } from "@/components/ui/button";
-import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { toast } from "sonner";
-import { Star, Upload, FileJson } from "lucide-react";
+import { Button, buttonVariants } from "@/components/ui/button";
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 
-type Props = {
+const MAX_MB = 5;
+
+type State = { kind: "ready"; data: ImportData; failed: boolean } | { kind: "invalid"; message: string };
+
+/** Download template and Import JSON. Whatever goes wrong is said inside the import dialog. */
+export default function JsonImport({
+  game,
+  onImported,
+}: {
   game: GameWithRounds;
+  /** Gets the game with the imported rounds added after its own. */
   onImported: (game: GameWithRounds) => void;
-};
-
-export default function JsonImport({ game, onImported }: Props) {
+}) {
   const supabase = createClient();
-  const [jsonConfirmData, setJsonConfirmData] = useState<ImportData | null>(null);
-  const [importingJson, setImportingJson] = useState(false);
-  const fileInputRef = useRef<HTMLInputElement>(null);
+  // The state outlives open so the dialog keeps its content while it closes.
+  const [state, setState] = useState<State | null>(null);
+  const [open, setOpen] = useState(false);
+  const [importing, setImporting] = useState(false);
+  const fileInput = useRef<HTMLInputElement>(null);
 
-  function handleJsonFileInput(e: React.ChangeEvent<HTMLInputElement>) {
-    const file = e.target.files?.[0];
+  function read(file: File | undefined) {
     if (!file) return;
-    e.target.value = "";
-
-    if (file.size > 5 * 1024 * 1024) {
-      toast.error("File too large. Maximum 5 MB.");
-      return;
-    }
-
-    const reader = new FileReader();
-    reader.onload = (ev) => {
-      try {
-        const raw = JSON.parse(ev.target?.result as string);
-        const data = validateImportData(raw);
-        setJsonConfirmData(data);
-      } catch (err) {
-        toast.error(err instanceof Error ? err.message : "Invalid JSON file");
-      }
+    const show = (s: State) => {
+      setState(s);
+      setOpen(true);
     };
-    reader.readAsText(file);
+    if (file.size > MAX_MB * 1024 * 1024) return show({ kind: "invalid", message: `That file is over ${MAX_MB} MB.` });
+    file
+      .text()
+      .then((text) => show({ kind: "ready", data: validateImportData(JSON.parse(text)), failed: false }))
+      .catch((err) =>
+        show({
+          kind: "invalid",
+          message: err instanceof SyntaxError ? "That file isn't valid JSON." : err instanceof Error ? err.message : String(err),
+        })
+      );
   }
 
-  async function executeJsonImport(data: ImportData) {
-    setImportingJson(true);
+  async function runImport(data: ImportData) {
+    setImporting(true);
     // One call, one transaction: a file that fails halfway leaves the game as it was.
     const { error } = await supabase.rpc("import_game", { p_game_id: game.id, p_data: data as unknown as Json });
     const { data: rounds } = error
       ? { data: null }
-      : await supabase.from("rounds").select("*, categories(*, questions(*))").eq("game_id", game.id)
+      : await supabase
+          .from("rounds")
+          .select("*, categories(*, questions(*))")
+          .eq("game_id", game.id)
           .overrideTypes<GameWithRounds["rounds"], { merge: false }>();
-    setImportingJson(false);
-    if (!rounds) { toast.error(error?.message ?? "Import failed"); return; }
-
+    setImporting(false);
+    if (!rounds) return setState({ kind: "ready", data, failed: true });
     onImported(sortGame({ ...game, rounds, final_jeopardy_question: data.final_jeopardy ?? game.final_jeopardy_question }));
-    setJsonConfirmData(null);
-
-    const totalCats = data.rounds.reduce((s, r) => s + r.categories.length, 0);
-    const totalQs = data.rounds.reduce((s, r) => s + r.categories.reduce((ss, c) => ss + c.questions.length, 0), 0);
-    const fjNote = data.final_jeopardy ? " + Final Jeopardy" : "";
-    toast.success(`Imported ${data.rounds.length} round(s), ${totalCats} categories, ${totalQs} questions${fjNote}`);
+    setOpen(false);
   }
 
   return (
     <>
-      <input
-        ref={fileInputRef}
-        type="file"
-        accept=".json,application/json"
-        className="hidden"
-        onChange={handleJsonFileInput}
-      />
-      <a
-        href="/jeopardy-template.json"
-        download="jeopardy-template.json"
-        className="inline-flex items-center gap-1.5 text-white/25 hover:text-white/50 text-xs h-9 px-2 transition-colors"
-        title="Download JSON template"
-      >
-        <FileJson className="w-3.5 h-3.5" />
-        Template
+      <a href="/jeopardy-template.json" download="jeopardy-template.json" className={buttonVariants({ variant: "ghost" })}>
+        <Download aria-hidden />
+        Download template
       </a>
-      <Button
-        variant="ghost"
-        size="sm"
-        onClick={() => fileInputRef.current?.click()}
-        className="gap-1.5 text-white/40 hover:text-[#FFDB58] hover:bg-[#FFDB58]/5 border border-white/10 hover:border-[#FFDB58]/20 text-xs h-9 px-3"
-      >
-        <Upload className="w-3.5 h-3.5" />
+      <Button variant="secondary" onClick={() => fileInput.current?.click()}>
+        <Upload aria-hidden />
         Import JSON
       </Button>
+      <input
+        ref={fileInput}
+        type="file"
+        accept=".json,application/json"
+        aria-label="JSON file to import"
+        className="hidden"
+        onChange={(e) => {
+          read(e.target.files?.[0]);
+          e.target.value = "";
+        }}
+      />
 
-      {jsonConfirmData && (
-        <JsonImportModal
-          data={jsonConfirmData}
-          importing={importingJson}
-          onConfirm={() => executeJsonImport(jsonConfirmData)}
-          onClose={() => setJsonConfirmData(null)}
-        />
-      )}
+      <Dialog open={open} onOpenChange={(o) => !importing && setOpen(o)}>
+        {state && (
+          <DialogContent className="max-h-[calc(100dvh-2rem)] overflow-y-auto sm:max-w-md">
+            {state.kind === "invalid" ? (
+              <>
+                <DialogHeader>
+                  <DialogTitle>This file can&apos;t be imported</DialogTitle>
+                  <DialogDescription>{state.message}</DialogDescription>
+                </DialogHeader>
+                <p className="text-sm text-fg-3">The template shows the layout the file needs. Nothing in your game changed.</p>
+                <Footer>
+                  <Button variant="secondary" onClick={() => setOpen(false)}>
+                    Cancel
+                  </Button>
+                  <Button onClick={() => fileInput.current?.click()}>Choose another file</Button>
+                </Footer>
+              </>
+            ) : (
+              <Summary
+                data={state.data}
+                failed={state.failed}
+                replacesFinal={!!game.final_jeopardy_question}
+                importing={importing}
+                onCancel={() => setOpen(false)}
+                onImport={() => runImport(state.data)}
+              />
+            )}
+          </DialogContent>
+        )}
+      </Dialog>
     </>
   );
 }
 
-function JsonImportModal({
-  data, importing, onConfirm, onClose,
+function Summary({
+  data, failed, replacesFinal, importing, onCancel, onImport,
 }: {
   data: ImportData;
+  failed: boolean;
+  replacesFinal: boolean;
   importing: boolean;
-  onConfirm: () => void;
-  onClose: () => void;
+  onCancel: () => void;
+  onImport: () => void;
 }) {
-  const totalCats = data.rounds.reduce((s, r) => s + r.categories.length, 0);
-  const totalQs = data.rounds.reduce((s, r) => s + r.categories.reduce((ss, c) => ss + c.questions.length, 0), 0);
-  const doubles = data.rounds.reduce((s, r) =>
-    s + r.categories.reduce((ss, c) => ss + c.questions.filter((q) => q.is_double).length, 0), 0);
+  const categories = data.rounds.flatMap((r) => r.categories);
+  const clues = categories.flatMap((c) => c.questions);
+  const doubles = clues.filter((q) => q.is_double).length;
+  const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 
   return (
-    <Dialog open onOpenChange={(open) => { if (!open && !importing) onClose(); }}>
-      <DialogContent className="max-w-md bg-[#0F1050] border-white/10 text-white">
-        <DialogHeader>
-          <DialogTitle className="flex items-center gap-2 font-russo text-white uppercase tracking-widest text-base">
-            <FileJson className="w-5 h-5 text-[#FFDB58]" />
-            Import JSON
-          </DialogTitle>
-        </DialogHeader>
-
-        <div className="space-y-4 mt-2">
-          <div className="grid grid-cols-3 gap-2">
-            {[
-              { value: data.rounds.length, label: "Rounds" },
-              { value: totalCats, label: "Categories" },
-              { value: totalQs, label: "Questions" },
-            ].map((s) => (
-              <div key={s.label} className="bg-white/5 rounded-xl p-3 text-center border border-white/8">
-                <div className="font-russo text-2xl text-[#FFDB58]">{s.value}</div>
-                <div className="text-[10px] text-white/40 uppercase tracking-wider mt-0.5">{s.label}</div>
-              </div>
-            ))}
+    <>
+      <DialogHeader>
+        <DialogTitle>Import {plural(data.rounds.length, "round")}?</DialogTitle>
+        <DialogDescription>They go after the rounds the game already has.</DialogDescription>
+      </DialogHeader>
+      <dl className="grid grid-cols-3 gap-2">
+        {[
+          [data.rounds.length, "Rounds"],
+          [categories.length, "Categories"],
+          [clues.length, "Clues"],
+        ].map(([n, label]) => (
+          <div key={label} className="flex flex-col-reverse items-center gap-1 rounded-md bg-ink-800 p-3">
+            <dt className="text-sm text-fg-2">{label}</dt>
+            <dd className="font-russo text-2xl text-gold tabular-nums">{n}</dd>
           </div>
-
-          {doubles > 0 && (
-            <div className="flex items-center gap-2 text-xs text-[#FFDB58]/70">
-              <Star className="w-3 h-3 fill-[#FFDB58] text-[#FFDB58]" />
-              {doubles} double point question{doubles !== 1 ? "s" : ""}
-            </div>
-          )}
+        ))}
+      </dl>
+      <ul className="flex max-h-40 flex-col gap-1 overflow-y-auto">
+        {data.rounds.map((r, i) => (
+          <li key={i} className="flex items-center justify-between gap-3 rounded-md border border-line px-3 py-2 text-sm">
+            <span className="truncate font-semibold text-fg">{r.name}</span>
+            <span className="shrink-0 text-fg-3">
+              {plural(r.categories.length, "category", "categories")} ·{" "}
+              {plural(r.categories.reduce((n, c) => n + c.questions.length, 0), "clue")}
+            </span>
+          </li>
+        ))}
+      </ul>
+      {(doubles > 0 || data.final_jeopardy) && (
+        <ul className="flex flex-col gap-1 text-sm text-fg-2">
+          {doubles > 0 && <li>{plural(doubles, "double points clue")}</li>}
           {data.final_jeopardy && (
-            <div className="flex items-start gap-2 rounded-lg bg-[#FFDB58]/6 border border-[#FFDB58]/20 px-3 py-2.5">
-              <Star className="w-3 h-3 fill-[#FFDB58] text-[#FFDB58] mt-0.5 flex-shrink-0" />
-              <div>
-                <div className="text-xs font-russo text-[#FFDB58] uppercase tracking-wider">Final Jeopardy included</div>
-                <div className="text-[10px] text-[#FFDB58]/60 mt-0.5">Category: {data.final_jeopardy.category}</div>
-              </div>
-            </div>
+            <li>
+              A final round clue in {data.final_jeopardy.category}
+              {replacesFinal ? ", which replaces the one you have" : ""}
+            </li>
           )}
-
-          <div className="space-y-1.5 max-h-48 overflow-y-auto">
-            {data.rounds.map((r, i) => (
-              <div key={i} className="flex items-center justify-between px-3 py-2 rounded-lg bg-white/4 border border-white/8">
-                <span className="text-xs font-russo text-white uppercase tracking-wider">{r.name}</span>
-                <div className="flex items-center gap-2 text-[10px] text-white/30">
-                  <span>{r.categories.length} cat</span>
-                  <span>·</span>
-                  <span>{r.categories.reduce((s, c) => s + c.questions.length, 0)} q</span>
-                </div>
-              </div>
-            ))}
-          </div>
-
-          <p className="text-xs text-white/30">
-            These rounds will be <span className="text-white/50">appended</span> to any existing rounds.
-          </p>
-
-          <div className="flex items-center justify-between pt-1">
-            <Button variant="ghost" onClick={onClose} disabled={importing}
-              className="text-white/40 hover:text-white">Cancel</Button>
-            <Button onClick={onConfirm} disabled={importing} className="h-9 px-5 rounded-lg text-sm gap-2">
-              <Upload className="w-3.5 h-3.5" />
-              {importing ? "Importing..." : "Import"}
-            </Button>
-          </div>
-        </div>
-      </DialogContent>
-    </Dialog>
+        </ul>
+      )}
+      {failed && (
+        <p role="alert" className="text-sm font-semibold text-incorrect">
+          Couldn&apos;t import the file. Nothing in your game changed; try again.
+        </p>
+      )}
+      <Footer>
+        <Button variant="secondary" onClick={onCancel} disabled={importing}>
+          Cancel
+        </Button>
+        <Button onClick={onImport} aria-busy={importing || undefined} disabled={importing}>
+          <Upload aria-hidden />
+          {importing ? "Importing…" : "Import"}
+        </Button>
+      </Footer>
+    </>
   );
+}
+
+function Footer({ children }: { children: React.ReactNode }) {
+  return <div className="mt-2 flex flex-col-reverse gap-3 sm:flex-row sm:justify-end">{children}</div>;
 }
