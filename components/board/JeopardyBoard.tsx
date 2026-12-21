@@ -18,15 +18,18 @@ export default function JeopardyBoard({ initialBoard }: { initialBoard: Board })
   const incorrectEvent = boardState.active_question?.last_incorrect_event;
   const scoreEvent = boardState.active_question?.score_delta_event;
 
-  // Score drain animation
+  // Score drain animation: flies from the middle of the screen to the team's score card
   const [drainEvent, setDrainEvent] = useState<{
     team_id: string;
     delta: number;
     event_id: string;
     teamName: string;
     teamColor: string;
+    x: number;
+    y: number;
   } | null>(null);
   const prevDrainEventId = useRef<string | null>(null);
+  const scoreCards = useRef(new Map<string, HTMLDivElement>());
 
   const currentRound = board.rounds.find((r) => r.id === session.current_round_id) ?? board.rounds[0];
 
@@ -37,14 +40,20 @@ export default function JeopardyBoard({ initialBoard }: { initialBoard: Board })
     }
   }, [boardState.screen, router, session.id]);
 
+  // Measured after the render that brings the event, when the score bar already shows the new order.
   useEffect(() => {
     if (!scoreEvent || scoreEvent.event_id === prevDrainEventId.current) return;
     prevDrainEventId.current = scoreEvent.event_id;
+    const card = scoreCards.current.get(scoreEvent.team_id)?.getBoundingClientRect();
+    if (!card) return;
     const team = sessionTeams.find((st) => st.team_id === scoreEvent.team_id)?.team;
     setDrainEvent({
       ...scoreEvent,
       teamName: team?.name ?? "",
       teamColor: team?.color ?? "#FFDB58",
+      // The drain starts centred on the point at 50% width and 42% height.
+      x: card.left + card.width / 2 - window.innerWidth / 2,
+      y: card.top + card.height / 2 - window.innerHeight * 0.42,
     });
   }, [scoreEvent, sessionTeams]);
 
@@ -438,17 +447,17 @@ export default function JeopardyBoard({ initialBoard }: { initialBoard: Board })
         )}
       </AnimatePresence>
 
-      {/* Score drain animation — fixed overlay, animates toward score bar */}
+      {/* Score drain animation — fixed overlay, animates toward the team's score card */}
       <div
         className="fixed pointer-events-none z-50"
-        style={{ left: "50%", top: "42%", transform: "translateX(-50%)" }}
+        style={{ left: "50%", top: "42%", transform: "translate(-50%, -50%)" }}
       >
         {drainEvent && (
           <motion.div
             key={drainEvent.event_id}
             className="flex flex-col items-center gap-1"
-            initial={{ opacity: 1, scale: 1.2, y: 0 }}
-            animate={{ opacity: 0, scale: 0.5, y: 420 }}
+            initial={{ opacity: 1, scale: 1.2, x: 0, y: 0 }}
+            animate={{ opacity: 0, scale: 0.5, x: drainEvent.x, y: drainEvent.y }}
             transition={{ duration: 1.6, ease: [0.25, 0.46, 0.45, 0.94] }}
             onAnimationComplete={() =>
               setDrainEvent((d) => (d?.event_id === drainEvent.event_id ? null : d))
@@ -478,14 +487,29 @@ export default function JeopardyBoard({ initialBoard }: { initialBoard: Board })
         {[...sessionTeams]
           .sort((a, b) => b.score - a.score)
           .map((st, idx) => (
-            <ScoreCard key={st.id} sessionTeam={st} rank={idx + 1} />
+            <ScoreCard
+              key={st.id}
+              sessionTeam={st}
+              rank={idx + 1}
+              ref={(el) => {
+                if (el) scoreCards.current.set(st.team_id, el);
+              }}
+            />
           ))}
       </div>
     </div>
   );
 }
 
-function ScoreCard({ sessionTeam, rank }: { sessionTeam: SessionTeamWithTeam; rank: number }) {
+function ScoreCard({
+  sessionTeam,
+  rank,
+  ref,
+}: {
+  sessionTeam: SessionTeamWithTeam;
+  rank: number;
+  ref: React.Ref<HTMLDivElement>;
+}) {
   const [prevScore, setPrevScore] = useState(sessionTeam.score);
   const [flash, setFlash] = useState<"up" | "down" | null>(null);
   const isFirst = rank === 1;
@@ -506,6 +530,7 @@ function ScoreCard({ sessionTeam, rank }: { sessionTeam: SessionTeamWithTeam; ra
 
   return (
     <div
+      ref={ref}
       className={`relative flex flex-col items-center gap-0.5 px-4 rounded-xl flex-shrink-0 transition-all duration-300 ${
         isFirst ? "py-3" : "py-2"
       } ${
