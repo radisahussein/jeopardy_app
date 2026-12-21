@@ -77,6 +77,11 @@ test("standings: a score change carries its sign", () => {
   assert.equal(signedDollars(-100), "-$100");
 });
 
+test("standings: a $0 bet judged wrong shows $0, not $-0", () => {
+  const bet = 0;
+  assert.equal(signedDollars(-bet), "$0");
+});
+
 const template = JSON.parse(readFileSync(new URL("../public/jeopardy-template.json", import.meta.url), "utf8"));
 
 test("import: the template the editor offers for download is accepted", () => {

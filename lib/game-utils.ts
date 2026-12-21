@@ -34,7 +34,8 @@ export function clampFinalWager(wager: number, score: number): number {
 
 export function formatDollars(amount: number): string {
   if (amount < 0) return `-$${Math.abs(amount).toLocaleString()}`;
-  return `$${amount.toLocaleString()}`;
+  // Math.abs turns -0, which a $0 bet judged wrong gives, into 0: (-0).toLocaleString() is "-0".
+  return `$${Math.abs(amount).toLocaleString()}`;
 }
 
 /** A score change as the board shows it: +$200, -$100. */
