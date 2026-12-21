@@ -1,165 +1,186 @@
-import { createClient } from "@/lib/supabase/server";
+import type { Metadata } from "next";
 import Link from "next/link";
-import { Button } from "@/components/ui/button";
-import { Plus, Play, Pencil, BarChart2, Trophy } from "lucide-react";
-import { formatDistanceToNow } from "@/lib/date-utils";
-import { Game, GameSession } from "@/lib/types";
+import { ChartColumn, CircleMinus, Download, Flag, Pencil, Play, Plus } from "lucide-react";
+import { createClient } from "@/lib/supabase/server";
+import { GameSession } from "@/lib/types";
+import { launchBlocker } from "@/lib/game-utils";
+import { buttonVariants } from "@/components/ui/button";
+import PageHeader from "@/components/admin/PageHeader";
+import SessionLauncher from "@/components/admin/editor/SessionLauncher";
+import LocalDate from "@/components/LocalDate";
+
+export const metadata: Metadata = { title: "Games" };
+
+type GameRow = {
+  id: string;
+  title: string;
+  wrong_answer_penalty: boolean;
+  final_jeopardy_enabled: boolean;
+  teams: { id: string }[];
+  rounds: { id: string; order: number; categories: { questions: { count: number }[] }[] }[];
+  game_sessions: Pick<GameSession, "id" | "status" | "started_at">[];
+};
+
+const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? "" : "s"}`;
+
+const PRIMARY = "basis-full lg:basis-auto";
+const SECONDARY = "grow basis-0 lg:grow-0 lg:basis-auto";
 
 export default async function DashboardPage() {
   const supabase = await createClient();
   const { data: { user } } = await supabase.auth.getUser();
 
-  const { data: games } = await supabase
+  const { data } = await supabase
     .from("games")
-    .select("*")
+    .select(
+      "id, title, wrong_answer_penalty, final_jeopardy_enabled, teams(id), rounds(id, order, categories(questions(count))), game_sessions(id, status, started_at)",
+    )
     .eq("admin_id", user!.id)
-    .order("created_at", { ascending: false }) as { data: Game[] | null };
-
-  const gameIds = (games ?? []).map((g) => g.id);
-
-  const { data: sessions } = gameIds.length > 0
-    ? await supabase
-        .from("game_sessions")
-        .select("id, status, game_id, started_at")
-        .in("game_id", gameIds)
-        .order("started_at", { ascending: false }) as { data: Pick<GameSession, "id" | "status" | "game_id" | "started_at">[] | null }
-    : { data: [] as Pick<GameSession, "id" | "status" | "game_id" | "started_at">[] };
-
-  const totalSessions = sessions?.length ?? 0;
-  const completedSessions = sessions?.filter((s) => s.status === "completed").length ?? 0;
+    .order("created_at", { ascending: false })
+    .overrideTypes<GameRow[], { merge: false }>();
+  const games = data ?? [];
+  const played = games.reduce((n, g) => n + g.game_sessions.filter((s) => s.status === "completed").length, 0);
 
   return (
-    <div className="space-y-8">
-      {/* Header */}
-      <div className="flex items-center justify-between">
-        <div>
-          <h1 className="font-russo text-3xl text-white uppercase tracking-widest">Dashboard</h1>
-          <p className="text-white/40 text-sm mt-1">Manage your Jeopardy games</p>
-        </div>
-        <Link href="/admin/games/new">
-          <Button className="h-10 px-5 gap-2 text-sm rounded-lg">
-            <Plus className="w-4 h-4" />
-            New Game
-          </Button>
-        </Link>
-      </div>
-
-      {/* Stats strip */}
-      <div className="grid grid-cols-3 gap-4">
-        {[
-          { value: games?.length ?? 0, label: "Total Games", icon: "🎮" },
-          { value: totalSessions, label: "Sessions Played", icon: "▶" },
-          { value: completedSessions, label: "Completed", icon: "🏆" },
-        ].map((stat) => (
-          <div key={stat.label} className="rounded-lg border bg-card p-5 relative overflow-hidden">
-            <div className="absolute top-0 right-0 text-4xl opacity-10 p-3">{stat.icon}</div>
-            <div className="font-russo text-4xl text-[#FFDB58]">{stat.value}</div>
-            <div className="text-white/50 text-xs mt-1 uppercase tracking-wider">{stat.label}</div>
-          </div>
-        ))}
-      </div>
-
-      {/* Games list */}
-      <div>
-        <div className="flex items-center gap-3 mb-4">
-          <h2 className="font-russo text-lg text-white uppercase tracking-widest">Your Games</h2>
-          <div className="flex-1 h-px bg-gradient-to-r from-white/10 to-transparent" />
-        </div>
-
-        {!games || games.length === 0 ? (
-          <div className="rounded-lg border bg-card p-16 text-center" style={{ borderStyle: "dashed" }}>
-            <Trophy className="w-12 h-12 text-[#FFDB58]/30 mx-auto mb-4" />
-            <p className="font-russo text-white/40 text-lg uppercase tracking-wider">No games yet</p>
-            <p className="text-white/30 text-sm mt-2">Create your first Jeopardy game to get started</p>
-            <Link href="/admin/games/new" className="mt-6 inline-block">
-              <Button className="h-10 px-6 gap-2 text-sm rounded-lg mt-2">
-                <Plus className="w-4 h-4" />
-                Create Game
-              </Button>
+    <div className="mx-auto flex max-w-6xl flex-col gap-8">
+      <PageHeader
+        title="Games"
+        meta={games.length > 0 ? `${plural(games.length, "game")} · ${plural(played, "session")} played` : undefined}
+        actions={
+          games.length > 0 && (
+            <Link href="/admin/games/new" className={buttonVariants()}>
+              <Plus aria-hidden />
+              New game
             </Link>
-          </div>
-        ) : (
-          <div className="grid gap-3">
-            {games.map((game) => {
-              const gameSessions = sessions?.filter((s) => s.game_id === game.id) ?? [];
-              const activeSession = gameSessions.find((s) => s.status !== "completed");
+          )
+        }
+      />
+      {games.length === 0 ? (
+        <EmptyState />
+      ) : (
+        <ul className="flex flex-col gap-4">
+          {games.map((game) => (
+            <GameCard key={game.id} game={game} />
+          ))}
+        </ul>
+      )}
+    </div>
+  );
+}
 
-              return (
-                <div
-                  key={game.id}
-                  className="rounded-lg border bg-card px-5 py-4 flex items-center justify-between hover:border-[#FFDB58]/20 transition-all group"
-                >
-                  <div className="flex items-center gap-4">
-                    <div className="w-10 h-10 rounded-xl bg-[#0A0A3E] flex items-center justify-center flex-shrink-0 border border-[#FFDB58]/20 group-hover:border-[#FFDB58]/40 transition-all">
-                      <span className="font-russo text-[#FFDB58] text-base">J</span>
-                    </div>
-                    <div>
-                      <div className="flex items-center gap-2">
-                        <span className="font-russo text-white tracking-wider uppercase text-sm">{game.title}</span>
-                        {activeSession && (
-                          <span className="text-[9px] font-bold uppercase tracking-widest px-2 py-0.5 rounded-full bg-[#228B22]/15 text-[#228B22] border border-[#228B22]/25">
-                            Live
-                          </span>
-                        )}
-                      </div>
-                      <div className="flex items-center gap-3 mt-0.5">
-                        <span className="text-xs text-white/30">
-                          {gameSessions.length} session{gameSessions.length !== 1 ? "s" : ""}
-                        </span>
-                        <span className="text-white/20">·</span>
-                        <span className="text-xs text-white/30">
-                          {formatDistanceToNow(game.created_at)}
-                        </span>
-                        {game.wrong_answer_penalty && (
-                          <span className="text-[10px] text-[#FFDB58]/40 uppercase tracking-wide">penalty on</span>
-                        )}
-                        {game.final_jeopardy_enabled && (
-                          <span className="text-[10px] text-[#FFDB58]/40 uppercase tracking-wide">final jeopardy</span>
-                        )}
-                      </div>
-                    </div>
-                  </div>
+function GameCard({ game }: { game: GameRow }) {
+  const sessions = game.game_sessions.toSorted((a, b) => b.started_at.localeCompare(a.started_at));
+  const live = sessions.find((s) => s.status !== "completed");
+  const finished = sessions.filter((s) => s.status === "completed");
+  const rounds = game.rounds.toSorted((a, b) => a.order - b.order);
+  const clues = rounds.reduce(
+    (n, r) => n + r.categories.reduce((m, c) => m + (c.questions[0]?.count ?? 0), 0),
+    0,
+  );
+  const runUrl = live && `/admin/games/${game.id}/run/${live.id}`;
 
-                  <div className="flex items-center gap-1.5">
-                    <Link href={`/admin/games/${game.id}`}>
-                      <Button variant="ghost" size="sm"
-                        className="text-white/40 hover:text-white hover:bg-white/5 gap-1.5 text-xs h-8">
-                        <Pencil className="w-3.5 h-3.5" />
-                        Edit
-                      </Button>
-                    </Link>
-
-                    {activeSession ? (
-                      <Link href={`/admin/games/${game.id}/run/${activeSession.id}`}>
-                        <Button size="sm" className="bg-[#228B22]/15 hover:bg-[#228B22]/25 text-[#228B22] border border-[#228B22]/30 gap-1.5 text-xs h-8 px-3">
-                          <Play className="w-3 h-3 fill-[#228B22]" />
-                          Resume
-                        </Button>
-                      </Link>
-                    ) : (
-                      <Link href={`/admin/games/${game.id}`}>
-                        <Button size="sm" className="h-8 px-3 gap-1.5 text-xs rounded-lg">
-                          <Play className="w-3 h-3" />
-                          Run
-                        </Button>
-                      </Link>
-                    )}
-
-                    {gameSessions.length > 0 && (
-                      <Link href={`/admin/games/${game.id}/sessions/${gameSessions[0].id}`}>
-                        <Button variant="ghost" size="sm"
-                          className="text-white/40 hover:text-white hover:bg-white/5 gap-1.5 text-xs h-8">
-                          <BarChart2 className="w-3.5 h-3.5" />
-                          Stats
-                        </Button>
-                      </Link>
-                    )}
-                  </div>
-                </div>
-              );
-            })}
-          </div>
+  return (
+    <li className="flex flex-col gap-4 rounded-lg border border-line bg-card p-4 sm:p-5 lg:flex-row lg:items-center lg:justify-between lg:gap-8">
+      <div className="flex min-w-0 flex-col gap-2">
+        <div className="flex min-w-0 items-center gap-3">
+          <h2 className="truncate text-lg font-bold text-fg">{game.title}</h2>
+          {runUrl && (
+            <Link
+              href={runUrl}
+              className="inline-flex h-6 shrink-0 items-center rounded-full bg-gold px-2.5 text-xs font-bold text-on-gold transition-colors duration-150 ease-out hover:bg-gold-hover"
+            >
+              Live
+            </Link>
+          )}
+          {finished.length > 0 && (
+            <Chip>{finished.length === 1 ? "Played once" : `Played ${finished.length} times`}</Chip>
+          )}
+          {!live && finished.length === 0 && <Chip>Draft</Chip>}
+        </div>
+        <p className="text-sm text-fg-3 tabular-nums">
+          {plural(rounds.length, "round")} · {plural(clues, "clue")} · {plural(game.teams.length, "team")}
+          {sessions[0] && (
+            <>
+              {" · "}Last played <LocalDate iso={sessions[0].started_at} />
+            </>
+          )}
+        </p>
+        {(game.wrong_answer_penalty || game.final_jeopardy_enabled) && (
+          <ul className="flex flex-wrap gap-2" aria-label="Rules">
+            {game.wrong_answer_penalty && (
+              <Setting icon={<CircleMinus aria-hidden className="size-3.5" />}>Wrong answers cost points</Setting>
+            )}
+            {game.final_jeopardy_enabled && (
+              <Setting icon={<Flag aria-hidden className="size-3.5" />}>Final Jeopardy</Setting>
+            )}
+          </ul>
         )}
+      </div>
+      {/* On phones the main action takes the first row and the others share the second; a game that
+          cannot launch yet leads with Edit instead. */}
+      <div className="flex flex-wrap items-start gap-3 lg:shrink-0 lg:flex-nowrap">
+        <Link href={`/admin/games/${game.id}`} className={buttonVariants({ variant: "secondary", className: SECONDARY })}>
+          <Pencil aria-hidden />
+          Edit
+        </Link>
+        {finished[0] && (
+          <Link
+            href={`/admin/games/${game.id}/sessions/${finished[0].id}`}
+            className={buttonVariants({ variant: "secondary", className: SECONDARY })}
+          >
+            <ChartColumn aria-hidden />
+            Results
+          </Link>
+        )}
+        {runUrl ? (
+          <Link href={runUrl} className={buttonVariants({ className: `${PRIMARY} max-lg:order-first` })}>
+            <Play aria-hidden />
+            Resume
+          </Link>
+        ) : (
+          <SessionLauncher
+            game={{ id: game.id, teams: game.teams, rounds }}
+            className={launchBlocker({ teams: game.teams, rounds }) ? PRIMARY : `${PRIMARY} max-lg:order-first`}
+          />
+        )}
+      </div>
+    </li>
+  );
+}
+
+function Chip({ children }: { children: React.ReactNode }) {
+  return (
+    <span className="inline-flex h-6 shrink-0 items-center rounded-full border border-line bg-ink-800 px-2.5 text-xs font-semibold text-fg-2">
+      {children}
+    </span>
+  );
+}
+
+function Setting({ icon, children }: { icon: React.ReactNode; children: React.ReactNode }) {
+  return (
+    <li className="inline-flex h-6 items-center gap-1.5 rounded-sm bg-ink-800 px-2 text-xs font-medium text-fg-2">
+      {icon}
+      {children}
+    </li>
+  );
+}
+
+function EmptyState() {
+  return (
+    <div className="flex flex-col items-center gap-2 rounded-lg border border-dashed border-line-strong px-4 py-12 text-center sm:px-8 sm:py-16">
+      <h2 className="text-xl font-bold text-fg">No games yet</h2>
+      <p className="max-w-md text-base text-fg-2">
+        Create a game, then add its clues by hand or import them from a JSON file.
+      </p>
+      <div className="mt-4 flex w-full flex-col gap-3 sm:w-auto sm:flex-row">
+        <Link href="/admin/games/new" className={buttonVariants()}>
+          <Plus aria-hidden />
+          New game
+        </Link>
+        <a href="/jeopardy-template.json" download className={buttonVariants({ variant: "secondary" })}>
+          <Download aria-hidden />
+          Download template
+        </a>
       </div>
     </div>
   );

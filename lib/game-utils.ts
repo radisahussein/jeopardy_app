@@ -37,6 +37,13 @@ export function formatDollars(amount: number): string {
   return `$${amount.toLocaleString()}`;
 }
 
+/** Why a game cannot start a session yet, in words for the host, or null when it can. */
+export function launchBlocker(game: { teams: unknown[]; rounds: unknown[] }): string | null {
+  if (game.rounds.length === 0) return "Add a round to launch.";
+  if (game.teams.length < 2) return "Add at least 2 teams to launch.";
+  return null;
+}
+
 export function findQuestion(game: GameWithRounds, questionId: string): Question | undefined {
   for (const round of game.rounds) {
     for (const category of round.categories) {
