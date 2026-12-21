@@ -1,6 +1,9 @@
+import type { Metadata } from "next";
 import { createClient } from "@/lib/supabase/server";
 import { notFound } from "next/navigation";
 import JeopardyBoard from "@/components/board/JeopardyBoard";
+
+export const metadata: Metadata = { title: "Board" };
 
 export default async function PlayPage({
   params,

@@ -1,6 +1,9 @@
+import type { Metadata } from "next";
 import { createClient } from "@/lib/supabase/server";
 import { notFound } from "next/navigation";
 import FinalLeaderboard from "@/components/leaderboard/FinalLeaderboard";
+
+export const metadata: Metadata = { title: "Final scores" };
 
 export default async function FinalPage({
   params,

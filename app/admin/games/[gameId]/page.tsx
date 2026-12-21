@@ -1,8 +1,11 @@
+import type { Metadata } from "next";
 import { createClient } from "@/lib/supabase/server";
 import { notFound } from "next/navigation";
 import GameEditor from "@/components/admin/GameEditor";
 import { GameWithRounds } from "@/lib/types";
 import { sortGame } from "@/lib/game-utils";
+
+export const metadata: Metadata = { title: "Edit game" };
 
 export default async function GameEditorPage({
   params,

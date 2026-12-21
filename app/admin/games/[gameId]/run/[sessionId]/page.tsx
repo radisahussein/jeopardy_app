@@ -1,8 +1,11 @@
+import type { Metadata } from "next";
 import { createClient } from "@/lib/supabase/server";
 import { notFound } from "next/navigation";
 import RunPanel from "@/components/admin/RunPanel";
 import { GameSession, GameWithRounds, SessionTeamWithTeam } from "@/lib/types";
 import { sortGame } from "@/lib/game-utils";
+
+export const metadata: Metadata = { title: "Run game" };
 
 export default async function RunPage({
   params,
