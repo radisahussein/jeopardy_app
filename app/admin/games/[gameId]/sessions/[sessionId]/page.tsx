@@ -33,8 +33,8 @@ export default async function SessionStatsPage({
     .select("*, teams(*)")
     .eq("id", gameId)
     .eq("admin_id", user!.id)
-    .returns<Array<{ id: string; title: string; teams: Team[] }>>()
-    .single();
+    .single()
+    .overrideTypes<{ id: string; title: string; teams: Team[] }, { merge: false }>();
 
   if (!game) notFound();
 
@@ -43,7 +43,7 @@ export default async function SessionStatsPage({
     .select("*, team:teams(*)")
     .eq("session_id", sessionId)
     .order("score", { ascending: false })
-    .returns<SessionTeamWithTeam[]>();
+    .overrideTypes<SessionTeamWithTeam[], { merge: false }>();
 
   const { data: attempts } = await supabase
     .from("question_attempts")

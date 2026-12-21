@@ -51,7 +51,7 @@ export default function JsonImport({ game, onImported }: Props) {
     const { data: rounds } = error
       ? { data: null }
       : await supabase.from("rounds").select("*, categories(*, questions(*))").eq("game_id", game.id)
-          .returns<GameWithRounds["rounds"]>();
+          .overrideTypes<GameWithRounds["rounds"], { merge: false }>();
     setImportingJson(false);
     if (!rounds) { toast.error(error?.message ?? "Import failed"); return; }
 

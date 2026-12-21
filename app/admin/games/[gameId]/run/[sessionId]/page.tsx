@@ -38,8 +38,8 @@ export default async function RunPage({
     `)
     .eq("id", gameId)
     .eq("admin_id", user!.id)
-    .returns<GameWithRounds[]>()
-    .single();
+    .single()
+    .overrideTypes<GameWithRounds, { merge: false }>();
 
   if (!game) notFound();
 
@@ -47,7 +47,7 @@ export default async function RunPage({
     .from("session_teams")
     .select("*, team:teams(*)")
     .eq("session_id", sessionId)
-    .returns<SessionTeamWithTeam[]>();
+    .overrideTypes<SessionTeamWithTeam[], { merge: false }>();
 
   return (
     <RunPanel
