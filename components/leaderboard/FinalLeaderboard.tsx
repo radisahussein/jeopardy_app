@@ -1,194 +1,163 @@
 "use client";
 
-import { useEffect, useState } from "react";
-import { motion } from "framer-motion";
-import { SessionTeamWithTeam } from "@/lib/types";
-import { formatDollars } from "@/lib/game-utils";
-import { Trophy, Medal, Star } from "lucide-react";
+import { MotionConfig, motion, useReducedMotion } from "framer-motion";
+import type { SessionTeamWithTeam } from "@/lib/types";
+import { formatDollars, ordinal, ranks } from "@/lib/game-utils";
+import { easeInOut, easeOut } from "@/lib/motion";
+import { GoldRule, Rise, Swatch, useIdleCursor } from "@/components/board/tv";
 
-type Props = {
-  title: string;
-  sessionTeams: SessionTeamWithTeam[];
-};
+// Block heights by rank, in units: 38%, 28% and 20% of a 16:9 stage, which is 56.25u tall.
+const BLOCK = ["", "h-[calc(var(--u)*21.4)]", "h-[calc(var(--u)*15.75)]", "h-[calc(var(--u)*11.25)]"];
+const STEP = 0.6;
+const RISE = 0.5;
 
-// A fixed, evenly spread scatter (R2 sequence): random positions would differ between the server
-// render and hydration.
-const STARS = Array.from({ length: 30 }, (_, i) => ({
-  left: ((0.5 + i * 0.7548776662) % 1) * 100,
-  top: ((0.5 + i * 0.569840291) % 1) * 100,
-  opacity: 0.1 + (i % 6) / 10,
-  duration: 2 + (i % 4),
-  delay: (i * 0.37) % 3,
-}));
+/** The end of the game: a podium that rises third to first, then the winner and one pass of confetti. */
+export default function FinalLeaderboard({ title, sessionTeams }: { title: string; sessionTeams: SessionTeamWithTeam[] }) {
+  const reduced = useReducedMotion();
+  const idle = useIdleCursor();
+  const rank = ranks(sessionTeams.map((st) => st.score));
+  const podium = sessionTeams.slice(0, 3).map((team, i) => ({ team, rank: rank[i], center: i === 0 }));
+  const rest = sessionTeams.slice(3).map((team, i) => ({ team, rank: rank[i + 3] }));
+  const tiedFirst = rank.filter((r) => r === 1).length > 1;
 
-export default function FinalLeaderboard({ title, sessionTeams }: Props) {
-  const [show, setShow] = useState(false);
-
-  useEffect(() => {
-    const t = setTimeout(() => setShow(true), 300);
-    return () => clearTimeout(t);
-  }, []);
-
-  const [first, second, third, ...rest] = sessionTeams;
+  // Lower ranks rise first and tied ranks rise together; with reduced motion everything fades in at once.
+  const lastRank = Math.max(...podium.map((p) => p.rank));
+  const riseAt = (r: number) => (reduced ? 0.3 : 0.3 + (lastRank - r) * STEP);
+  const winnerAt = riseAt(1) + (reduced ? 0 : RISE + 0.3);
+  // 2nd, 1st, 3rd from left to right.
+  const order = podium.length > 1 ? [podium[1], podium[0], ...podium.slice(2)] : podium;
 
   return (
-    <div
-      className="min-h-screen w-full flex flex-col items-center justify-center px-6 py-10 relative overflow-hidden"
-      style={{ background: "linear-gradient(135deg, #191970 0%, #0F1050 50%, #191970 100%)" }}
-    >
-      {/* Background stars */}
-      <div className="absolute inset-0 overflow-hidden pointer-events-none">
-        {STARS.map((star, i) => (
-          <motion.div
-            key={i}
-            className="absolute w-1 h-1 bg-white rounded-full"
-            style={{ left: `${star.left}%`, top: `${star.top}%`, opacity: star.opacity }}
-            animate={{ opacity: [0.1, 0.6, 0.1] }}
-            transition={{ duration: star.duration, repeat: Infinity, delay: star.delay }}
-          />
-        ))}
-      </div>
-
-      {/* Title */}
-      <motion.div
-        initial={{ opacity: 0, y: -30 }}
-        animate={{ opacity: 1, y: 0 }}
-        transition={{ duration: 0.6 }}
-        className="text-center mb-10"
+    <MotionConfig reducedMotion="user">
+      <main
+        className={`tv fixed inset-0 flex flex-col items-center gap-8 overflow-hidden bg-ink-950 p-8 ${idle ? "cursor-none" : ""}`}
       >
-        <div className="flex items-center justify-center gap-3 mb-2">
-          <Trophy className="w-10 h-10 text-[#FFDB58]" />
-          <h1 className="text-5xl font-bold text-white tracking-tight">
-            FINAL SCORES
-          </h1>
-          <Trophy className="w-10 h-10 text-[#FFDB58]" />
-        </div>
-        <p className="text-[#FFDB58]/60 font-medium tracking-widest uppercase text-sm">
-          {title}
-        </p>
-      </motion.div>
+        <header className="flex flex-col items-center gap-3 text-center">
+          <GoldRule />
+          <Rise className="font-russo text-u-3 leading-none tracking-[0.04em] text-fg uppercase">
+            <h1>Final scores</h1>
+          </Rise>
+          <p className="text-u-1.5 font-semibold text-fg-2">{title}</p>
+        </header>
 
-      {/* Podium (top 3) */}
-      {show && sessionTeams.length >= 1 && (
-        <div className="flex items-end justify-center gap-4 mb-10 w-full max-w-2xl">
-          {/* 2nd place */}
-          {second && (
-            <motion.div
-              initial={{ opacity: 0, y: 50 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ delay: 0.6, duration: 0.5 }}
-              className="flex flex-col items-center flex-1"
-            >
-              <div
-                className="w-12 h-12 rounded-full mb-3 flex items-center justify-center text-white font-bold text-lg border-2 border-white/20"
-                style={{ backgroundColor: second.team?.color }}
+        <ol aria-label="Podium" className="flex min-h-0 flex-1 items-end justify-center gap-4">
+          {order.map(({ team, rank, center }) => {
+            const winner = rank === 1;
+            const at = winner ? winnerAt : riseAt(rank);
+            return (
+              <li
+                key={team.id}
+                className={`flex flex-col items-center gap-3 text-center ${
+                  center ? "w-[calc(var(--u)*28)]" : "w-[calc(var(--u)*21)]"
+                }`}
               >
-                2
-              </div>
-              <div className="text-white font-bold text-sm text-center mb-1">{second.team?.name}</div>
-              <div className="text-[#FFDB58] font-bold text-xl">{formatDollars(second.score)}</div>
-              <div
-                className="mt-3 w-full rounded-t-lg flex items-end justify-center"
-                style={{ height: 90, background: "linear-gradient(to top, #0A0A3E, #2a35a0)" }}
-              >
-                <Medal className="w-6 h-6 text-white/60 mb-3" />
-              </div>
-            </motion.div>
-          )}
+                {/* A name may run past its block's edges before it wraps; the podium's steps keep it clear of the
+                    names beside it. */}
+                <motion.div
+                  className={`flex w-max flex-col items-center gap-2 ${
+                    winner ? "max-w-[calc(var(--u)*34)]" : "max-w-[calc(var(--u)*24)]"
+                  }`}
+                  initial={{ opacity: 0, y: winner ? 24 : 0 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  transition={{ delay: at, duration: 0.32, ease: easeOut }}
+                >
+                  {winner && tiedFirst && <p className="text-u-1.5 font-semibold text-fg-2">Tied for 1st</p>}
+                  <p className="flex items-center gap-3">
+                    <Swatch
+                      color={team.team.color}
+                      className={winner ? "size-[calc(var(--u)*2.4)]" : "size-[calc(var(--u)*1.6)]"}
+                    />
+                    <span
+                      className={`leading-tight font-bold text-balance break-words text-fg ${winner ? "text-u-4" : "text-u-[2.4]"}`}
+                    >
+                      {team.team.name}
+                    </span>
+                  </p>
+                  <p
+                    className={`font-russo leading-none tabular-nums ${winner ? "text-u-[5.5]" : "text-u-[3.2]"} ${
+                      team.score < 0 ? "text-incorrect" : "text-gold"
+                    }`}
+                  >
+                    {formatDollars(team.score)}
+                  </p>
+                </motion.div>
+                {/* clip-path is both the rise and the cut corner, so the two sit on separate elements. */}
+                <motion.div
+                  className="w-full"
+                  initial={reduced ? { opacity: 0 } : { clipPath: "inset(100% 0 0 0)" }}
+                  animate={reduced ? { opacity: 1 } : { clipPath: "inset(0% 0 0 0)" }}
+                  transition={{ delay: riseAt(rank), duration: reduced ? 0.3 : RISE, ease: easeInOut }}
+                >
+                  <div className={`corner-cut flex w-full justify-center rounded-t-lg bg-ink-700 pt-4 ${BLOCK[rank]}`}>
+                    <span
+                      aria-label={`${ordinal(rank)} place`}
+                      className={`font-russo text-u-4 leading-none ${winner ? "text-gold" : "text-fg"}`}
+                    >
+                      {rank}
+                    </span>
+                  </div>
+                </motion.div>
+              </li>
+            );
+          })}
+        </ol>
 
-          {/* 1st place */}
-          {first && (
-            <motion.div
-              initial={{ opacity: 0, y: 80 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ delay: 0.2, duration: 0.6, type: "spring", damping: 12 }}
-              className="flex flex-col items-center flex-1"
-            >
-              <motion.div
-                animate={{ rotate: [-5, 5, -5, 5, 0] }}
-                transition={{ delay: 0.8, duration: 0.5 }}
+        {rest.length > 0 && (
+          <motion.ol
+            aria-label="Other teams"
+            className="flex max-w-full flex-wrap justify-center gap-3"
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            transition={{ delay: 0.3, duration: 0.32, ease: easeOut }}
+          >
+            {rest.map(({ team, rank }) => (
+              <li
+                key={team.id}
+                className="flex items-center gap-3 rounded-md bg-ink-850 px-5 py-2 text-u-1.5 leading-tight"
               >
-                <Star className="w-8 h-8 text-[#FFDB58] fill-[#FFDB58] mx-auto mb-2" />
-              </motion.div>
-              <div
-                className="w-14 h-14 rounded-full mb-3 flex items-center justify-center text-white font-bold text-xl border-2 border-[#FFDB58]"
-                style={{ backgroundColor: first.team?.color }}
-              >
-                1
-              </div>
-              <div className="text-white font-bold text-base text-center mb-1">{first.team?.name}</div>
-              <div className="text-[#FFDB58] font-bold text-2xl">{formatDollars(first.score)}</div>
-              <div
-                className="mt-3 w-full rounded-t-lg flex items-end justify-center"
-                style={{ height: 130, background: "linear-gradient(to top, #FFDB58, #FFD54F)" }}
-              >
-                <Trophy className="w-8 h-8 text-white/80 mb-3" />
-              </div>
-            </motion.div>
-          )}
+                <span className="font-semibold text-fg-3">{ordinal(rank)}</span>
+                <Swatch color={team.team.color} />
+                <span className="font-bold text-fg">{team.team.name}</span>
+                <span className="font-russo text-fg tabular-nums">{formatDollars(team.score)}</span>
+              </li>
+            ))}
+          </motion.ol>
+        )}
 
-          {/* 3rd place */}
-          {third && (
-            <motion.div
-              initial={{ opacity: 0, y: 50 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ delay: 0.9, duration: 0.5 }}
-              className="flex flex-col items-center flex-1"
-            >
-              <div
-                className="w-12 h-12 rounded-full mb-3 flex items-center justify-center text-white font-bold text-lg border-2 border-white/20"
-                style={{ backgroundColor: third.team?.color }}
-              >
-                3
-              </div>
-              <div className="text-white font-bold text-sm text-center mb-1">{third.team?.name}</div>
-              <div className="text-[#FFDB58] font-bold text-xl">{formatDollars(third.score)}</div>
-              <div
-                className="mt-3 w-full rounded-t-lg flex items-end justify-center"
-                style={{ height: 60, background: "linear-gradient(to top, #0A0A3E, #2a35a0)" }}
-              >
-                <Medal className="w-5 h-5 text-white/60 mb-2" />
-              </div>
-            </motion.div>
-          )}
-        </div>
-      )}
+        {!reduced && podium.length > 0 && <Confetti at={winnerAt} color={podium[0].team.team.color} />}
+      </main>
+    </MotionConfig>
+  );
+}
 
-      {/* Remaining teams */}
-      {rest.length > 0 && (
-        <motion.div
-          initial={{ opacity: 0 }}
-          animate={{ opacity: 1 }}
-          transition={{ delay: 1.2 }}
-          className="w-full max-w-md space-y-2"
-        >
-          {rest.map((st, i) => (
-            <div
-              key={st.id}
-              className="flex items-center justify-between px-4 py-3 rounded-xl"
-              style={{ backgroundColor: "rgba(255,255,255,0.05)", borderLeft: `3px solid ${st.team?.color}` }}
-            >
-              <div className="flex items-center gap-3">
-                <span className="text-white/30 text-sm font-bold w-5">{i + 4}</span>
-                <span className="text-white/70 text-sm font-medium">{st.team?.name}</span>
-              </div>
-              <span className="text-[#FFDB58] font-bold">{formatDollars(st.score)}</span>
-            </div>
-          ))}
-        </motion.div>
-      )}
+// Fixed irrational-step spreads rather than random numbers, so the server render and hydration agree. Position
+// and delay follow the plastic-number pair, which scatters points evenly over a square; steps that add up to 1,
+// such as 0.618 and 0.382, put every piece on one diagonal line.
+const PIECES = Array.from({ length: 80 }, (_, i) => ({
+  left: ((0.5 + i * 0.7548777) % 1) * 100,
+  delay: ((0.5 + i * 0.5698403) % 1) * 0.4,
+  fall: 0.9 + ((i * 0.618034) % 1) * 0.3,
+  drift: (((i * 0.4142136) % 1) - 0.5) * 12,
+  turn: (((i * 0.3183099) % 1) - 0.5) * 720,
+  tint: i % 3,
+}));
 
-      {/* Footer */}
-      <motion.div
-        initial={{ opacity: 0 }}
-        animate={{ opacity: 1 }}
-        transition={{ delay: 1.5 }}
-        className="mt-12 text-center"
-      >
-        <p className="text-white/20 text-xs tracking-widest uppercase">
-          Thanks for playing · JeopardyHost
-        </p>
-      </motion.div>
+/** One 1.6-second fall in gold, white and the winner's colour. */
+function Confetti({ at, color }: { at: number; color: string }) {
+  return (
+    <div aria-hidden className="pointer-events-none absolute inset-0 overflow-hidden">
+      {PIECES.map((piece, i) => (
+        <motion.span
+          key={i}
+          className={`absolute top-0 h-[calc(var(--u)*0.9)] w-[calc(var(--u)*0.45)] ${
+            piece.tint === 0 ? "bg-gold" : piece.tint === 1 ? "bg-fg" : ""
+          }`}
+          style={{ left: `${piece.left}%`, backgroundColor: piece.tint === 2 ? color : undefined }}
+          initial={{ y: "-5vh", x: "0vw", rotate: 0 }}
+          animate={{ y: "105vh", x: `${piece.drift}vw`, rotate: piece.turn }}
+          transition={{ delay: at + piece.delay, duration: piece.fall, ease: "linear" }}
+        />
+      ))}
     </div>
   );
 }
