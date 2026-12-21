@@ -108,9 +108,7 @@ function ScoreCard({
         {/* The leader's larger score grows downward (the negative margin is the 0.6u size difference), so the
             names on every card stay on one line. */}
         <p
-          className={`relative font-russo leading-none tabular-nums ${leader ? "-mb-[calc(var(--u)*0.6)] text-u-3" : "text-u-[2.4]"} ${
-            team.score < 0 ? "text-incorrect" : "text-gold"
-          }`}
+          className={`relative font-russo leading-none text-gold tabular-nums ${leader ? "-mb-[calc(var(--u)*0.6)] text-u-3" : "text-u-[2.4]"}`}
         >
           {formatDollars(team.score)}
         </p>

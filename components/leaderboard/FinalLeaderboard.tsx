@@ -74,9 +74,7 @@ export default function FinalLeaderboard({ title, sessionTeams }: { title: strin
                     </span>
                   </p>
                   <p
-                    className={`font-russo leading-none tabular-nums ${winner ? "text-u-[5.5]" : "text-u-[3.2]"} ${
-                      team.score < 0 ? "text-incorrect" : "text-gold"
-                    }`}
+                    className={`font-russo leading-none text-gold tabular-nums ${winner ? "text-u-[5.5]" : "text-u-[3.2]"}`}
                   >
                     {formatDollars(team.score)}
                   </p>

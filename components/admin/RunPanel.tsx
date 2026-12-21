@@ -433,7 +433,7 @@ function Scores({ teams, scoreOf }: { teams: GameWithRounds["teams"]; scoreOf: (
               </>
             )}
           </span>
-          <span className={`font-russo text-xl leading-6 tabular-nums ${scores[i] < 0 ? "text-incorrect" : "text-gold"}`}>
+          <span className="font-russo text-xl leading-6 text-gold tabular-nums">
             {formatDollars(scores[i])}
           </span>
         </li>
