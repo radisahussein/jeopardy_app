@@ -120,6 +120,21 @@
   clip-path: polygon(0 0, calc(100% - var(--cut, 6px)) 0, 100% var(--cut, 6px), 100% 100%, 0 100%);
 }
 
+/* TV screens size everything from one unit, --u: 1% of the largest 16:9 frame that fits the window, so a screen
+   laid out for 1920x1080 keeps its proportions at 1280x720 and on 4K. Tailwind's spacing and radius utilities read
+   --spacing and --radius in the browser, so inside .tv p-8 is 2u, gap-2 is 0.5u and rounded-md is 0.5u. */
+@utility tv {
+  --u: min(1vw, 1.7778vh);
+  --spacing: calc(var(--u) / 4);
+  --radius: calc(var(--u) / 2);
+  --cut: calc(var(--u) * 0.6);
+}
+
+/* TV type in units: text-u-4 is 4u. Tailwind only accepts quarter steps bare, so 2.4u is text-u-[2.4]. */
+@utility text-u-* {
+  font-size: calc(var(--u) * --value(number, [number]));
+}
+
 /* tw-animate dialogs and popovers keep only their fade, and press scales are already motion-safe. */
 @media (prefers-reduced-motion: reduce) {
   *,

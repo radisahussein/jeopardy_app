@@ -37,6 +37,24 @@ export function formatDollars(amount: number): string {
   return `$${amount.toLocaleString()}`;
 }
 
+/** A score change as the board shows it: +$200, -$100. */
+export function signedDollars(delta: number): string {
+  return `${delta > 0 ? "+" : ""}${formatDollars(delta)}`;
+}
+
+/** Ranks for scores sorted high to low, where tied scores share the higher rank: 500, 400, 400, 300 rank 1, 2, 2, 4. */
+export function ranks(scores: number[]): number[] {
+  return scores.map((score) => scores.indexOf(score) + 1);
+}
+
+const ordinalRule = new Intl.PluralRules("en", { type: "ordinal" });
+const ordinalSuffix: Partial<Record<Intl.LDMLPluralRule, string>> = { one: "st", two: "nd", few: "rd" };
+
+/** 1st, 2nd, 3rd, 4th, 11th, 21st. */
+export function ordinal(n: number): string {
+  return `${n}${ordinalSuffix[ordinalRule.select(n)] ?? "th"}`;
+}
+
 /** Why a game cannot start a session yet, in words for the host, or null when it can. */
 export function launchBlocker(game: { teams: unknown[]; rounds: unknown[] }): string | null {
   if (game.rounds.length === 0) return "Add a round to launch.";

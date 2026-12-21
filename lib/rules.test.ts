@@ -1,10 +1,10 @@
-// The game's pure rules: scoring (prd.md, "Scoring" and "Final Jeopardy Flow") and the JSON import format
-// (prd.md, "JSON Import Format"). Run with `npm test`.
+// The game's pure rules: scoring (prd.md, "Scoring" and "Final Jeopardy Flow"), the standings the board and
+// podium show, and the JSON import format (prd.md, "JSON Import Format"). Run with `npm test`.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import type { Question } from "./types.ts";
-import { calcPointsDelta, getMaxWager, clampFinalWager } from "./game-utils.ts";
+import { calcPointsDelta, getMaxWager, clampFinalWager, ranks, ordinal, signedDollars } from "./game-utils.ts";
 import { validateImportData } from "./game-import.ts";
 
 // Questions as the seed stores them (supabase/seed.sql).
@@ -58,6 +58,23 @@ test("Final Jeopardy wager: runs from 0 to the team's score", () => {
 test("Final Jeopardy wager: a team at or below 0 can only wager 0", () => {
   assert.equal(clampFinalWager(300, -200), 0);
   assert.equal(clampFinalWager(300, 0), 0);
+});
+
+test("standings: tied teams share the higher rank and the next team skips past them", () => {
+  assert.deepEqual(ranks([500, 400, 400, 300]), [1, 2, 2, 4]);
+  assert.deepEqual(ranks([200, 200, 200]), [1, 1, 1]);
+  assert.deepEqual(ranks([0, -100]), [1, 2]);
+});
+
+test("standings: ranks read as ordinals", () => {
+  assert.deepEqual([1, 2, 3, 4, 11, 12, 13, 21, 22, 23].map(ordinal), [
+    "1st", "2nd", "3rd", "4th", "11th", "12th", "13th", "21st", "22nd", "23rd",
+  ]);
+});
+
+test("standings: a score change carries its sign", () => {
+  assert.equal(signedDollars(1200), "+$1,200");
+  assert.equal(signedDollars(-100), "-$100");
 });
 
 const template = JSON.parse(readFileSync(new URL("../public/jeopardy-template.json", import.meta.url), "utf8"));
