@@ -15,9 +15,8 @@ export default function JeopardyBoard({ initialBoard }: { initialBoard: Board })
   const { session, teams: sessionTeams, question: activeQuestion } = board;
   const boardState = session.board_state;
 
-  // Incorrect flash state
-  const [showIncorrectFlash, setShowIncorrectFlash] = useState(false);
-  const prevIncorrectEvent = useRef<string | null>(null);
+  const incorrectEvent = boardState.active_question?.last_incorrect_event;
+  const scoreEvent = boardState.active_question?.score_delta_event;
 
   // Score drain animation
   const [drainEvent, setDrainEvent] = useState<{
@@ -38,31 +37,16 @@ export default function JeopardyBoard({ initialBoard }: { initialBoard: Board })
     }
   }, [boardState.screen, router, session.id]);
 
-  // Detect incorrect flash + score drain events from board_state changes
   useEffect(() => {
-    const incorrectEvent = boardState.active_question?.last_incorrect_event;
-    if (incorrectEvent && incorrectEvent !== prevIncorrectEvent.current) {
-      prevIncorrectEvent.current = incorrectEvent;
-      setShowIncorrectFlash(true);
-      setTimeout(() => setShowIncorrectFlash(false), 2200);
-    }
-
-    const ev = boardState.active_question?.score_delta_event;
-    if (ev && ev.event_id !== prevDrainEventId.current) {
-      prevDrainEventId.current = ev.event_id;
-      const team = sessionTeams.find((st) => st.team_id === ev.team_id)?.team;
-      setDrainEvent({
-        ...ev,
-        teamName: team?.name ?? "",
-        teamColor: team?.color ?? "#FFDB58",
-      });
-      setTimeout(() => setDrainEvent(null), 2000);
-    }
-  }, [
-    boardState.active_question?.last_incorrect_event,
-    boardState.active_question?.score_delta_event,
-    sessionTeams,
-  ]);
+    if (!scoreEvent || scoreEvent.event_id === prevDrainEventId.current) return;
+    prevDrainEventId.current = scoreEvent.event_id;
+    const team = sessionTeams.find((st) => st.team_id === scoreEvent.team_id)?.team;
+    setDrainEvent({
+      ...scoreEvent,
+      teamName: team?.name ?? "",
+      teamColor: team?.color ?? "#FFDB58",
+    });
+  }, [scoreEvent, sessionTeams]);
 
   // Realtime only signals that the session or a score changed; the board then reads board() again, since
   // the changed rows cannot carry the question text the host just opened. Reading again on every
@@ -420,37 +404,36 @@ export default function JeopardyBoard({ initialBoard }: { initialBoard: Board })
               </div>
             )}
 
-            {/* Incorrect flash overlay — shown on top of question */}
-            <AnimatePresence>
-              {showIncorrectFlash && (
+            {/* Incorrect flash overlay — shown on top of question. Keyed by the event, so each wrong answer
+                plays it in full; it ends fully transparent and stays until the question closes. */}
+            {incorrectEvent && (
+              <motion.div
+                key={incorrectEvent}
+                className="absolute inset-0 flex items-center justify-center pointer-events-none"
+                style={{ backgroundColor: "rgba(224,17,95,0.18)" }}
+                initial={{ opacity: 0 }}
+                animate={{ opacity: [0, 1, 1, 0] }}
+                transition={{ duration: 2.0, times: [0, 0.08, 0.65, 1] }}
+              >
                 <motion.div
-                  key="incorrect-flash"
-                  className="absolute inset-0 flex items-center justify-center pointer-events-none"
-                  style={{ backgroundColor: "rgba(224,17,95,0.18)" }}
-                  initial={{ opacity: 0 }}
-                  animate={{ opacity: [0, 1, 1, 0] }}
-                  transition={{ duration: 2.0, times: [0, 0.08, 0.65, 1] }}
+                  className="font-russo font-black uppercase tracking-widest text-center select-none"
+                  style={{
+                    fontSize: "clamp(52px, 13vw, 100px)",
+                    color: "#E0115F",
+                    textShadow:
+                      "0 0 60px rgba(224,17,95,0.9), 0 0 120px rgba(224,17,95,0.5)",
+                  }}
+                  initial={{ scale: 0.55, opacity: 0 }}
+                  animate={{
+                    scale: [0.55, 1.12, 1, 1, 0.95],
+                    opacity: [0, 1, 1, 1, 0],
+                  }}
+                  transition={{ duration: 2.0, times: [0, 0.08, 0.18, 0.65, 1] }}
                 >
-                  <motion.div
-                    className="font-russo font-black uppercase tracking-widest text-center select-none"
-                    style={{
-                      fontSize: "clamp(52px, 13vw, 100px)",
-                      color: "#E0115F",
-                      textShadow:
-                        "0 0 60px rgba(224,17,95,0.9), 0 0 120px rgba(224,17,95,0.5)",
-                    }}
-                    initial={{ scale: 0.55, opacity: 0 }}
-                    animate={{
-                      scale: [0.55, 1.12, 1, 1, 0.95],
-                      opacity: [0, 1, 1, 1, 0],
-                    }}
-                    transition={{ duration: 2.0, times: [0, 0.08, 0.18, 0.65, 1] }}
-                  >
-                    INCORRECT!
-                  </motion.div>
+                  INCORRECT!
                 </motion.div>
-              )}
-            </AnimatePresence>
+              </motion.div>
+            )}
           </motion.div>
         )}
       </AnimatePresence>
@@ -460,30 +443,31 @@ export default function JeopardyBoard({ initialBoard }: { initialBoard: Board })
         className="fixed pointer-events-none z-50"
         style={{ left: "50%", top: "42%", transform: "translateX(-50%)" }}
       >
-        <AnimatePresence>
-          {drainEvent && (
-            <motion.div
-              key={drainEvent.event_id}
-              className="flex flex-col items-center gap-1"
-              initial={{ opacity: 1, scale: 1.2, y: 0 }}
-              animate={{ opacity: 0, scale: 0.5, y: 420 }}
-              transition={{ duration: 1.6, ease: [0.25, 0.46, 0.45, 0.94] }}
+        {drainEvent && (
+          <motion.div
+            key={drainEvent.event_id}
+            className="flex flex-col items-center gap-1"
+            initial={{ opacity: 1, scale: 1.2, y: 0 }}
+            animate={{ opacity: 0, scale: 0.5, y: 420 }}
+            transition={{ duration: 1.6, ease: [0.25, 0.46, 0.45, 0.94] }}
+            onAnimationComplete={() =>
+              setDrainEvent((d) => (d?.event_id === drainEvent.event_id ? null : d))
+            }
+          >
+            <span
+              className="font-russo font-black text-3xl drop-shadow-lg"
+              style={{ color: drainEvent.delta < 0 ? "#E0115F" : "#228B22" }}
             >
-              <span
-                className="font-russo font-black text-3xl drop-shadow-lg"
-                style={{ color: drainEvent.delta < 0 ? "#E0115F" : "#228B22" }}
-              >
-                {drainEvent.delta > 0 ? "+" : ""}{formatDollars(drainEvent.delta)}
-              </span>
-              <span
-                className="font-chakra text-sm font-bold opacity-80"
-                style={{ color: drainEvent.teamColor }}
-              >
-                {drainEvent.teamName}
-              </span>
-            </motion.div>
-          )}
-        </AnimatePresence>
+              {drainEvent.delta > 0 ? "+" : ""}{formatDollars(drainEvent.delta)}
+            </span>
+            <span
+              className="font-chakra text-sm font-bold opacity-80"
+              style={{ color: drainEvent.teamColor }}
+            >
+              {drainEvent.teamName}
+            </span>
+          </motion.div>
+        )}
       </div>
 
       {/* Score bar */}
