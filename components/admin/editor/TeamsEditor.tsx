@@ -43,6 +43,8 @@ export default function TeamsEditor({ gameId, teams, setTeams }: Props) {
   }
 
   async function removeTeam(teamId: string) {
+    const team = teams.find((t) => t.id === teamId);
+    if (!confirm(`Remove "${team?.name}"? Its scores and answers in past sessions are deleted too.`)) return;
     const { error } = await supabase.from("teams").delete().eq("id", teamId);
     if (error) { toast.error("Failed to remove team"); return; }
 

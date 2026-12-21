@@ -64,6 +64,9 @@ export default function GameEditor({ game: initialGame }: Props) {
 
   async function deleteRound(roundId: string) {
     if (game.rounds.length <= 1) { toast.error("Game must have at least one round"); return; }
+    const round = game.rounds.find((r) => r.id === roundId);
+    const questions = round?.categories.reduce((n, c) => n + c.questions.length, 0) ?? 0;
+    if (!confirm(`Delete "${round?.name}", its categories and its ${questions} question${questions === 1 ? "" : "s"}? Answers to them are also removed from past sessions' stats.`)) return;
     const { error } = await supabase.from("rounds").delete().eq("id", roundId);
     if (error) { toast.error("Failed to delete round"); return; }
     const remaining = game.rounds.filter((r) => r.id !== roundId);
@@ -104,6 +107,9 @@ export default function GameEditor({ game: initialGame }: Props) {
   }
 
   async function deleteCategory(categoryId: string) {
+    const category = selectedRound?.categories.find((c) => c.id === categoryId);
+    const questions = category?.questions.length ?? 0;
+    if (!confirm(`Delete "${category?.name}" and its ${questions} question${questions === 1 ? "" : "s"}? Answers to them are also removed from past sessions' stats.`)) return;
     const { error } = await supabase.from("categories").delete().eq("id", categoryId);
     if (error) { toast.error("Failed to delete category"); return; }
     setGame((g) => ({

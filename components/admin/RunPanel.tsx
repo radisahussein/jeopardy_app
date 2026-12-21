@@ -231,6 +231,7 @@ export default function RunPanel({ session: initialSession, game, initialSession
   }
 
   async function startFinalJeopardy() {
+    if (!confirm("Start Final Jeopardy? The regular rounds end and cannot be resumed.")) return;
     await update({ screen: "final_wager", active_question: null }, { status: "final_jeopardy" });
   }
 
