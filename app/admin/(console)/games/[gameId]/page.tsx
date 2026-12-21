@@ -31,8 +31,8 @@ export default async function GameEditorPage({
     `)
     .eq("id", gameId)
     .eq("admin_id", user!.id)
-    .returns<GameWithRounds[]>()
-    .single();
+    .single()
+    .overrideTypes<GameWithRounds, { merge: false }>();
 
   if (!game) notFound();
 
