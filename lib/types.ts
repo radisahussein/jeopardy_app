@@ -336,6 +336,7 @@ export type GameWithRounds = Game & {
 };
 
 // What the public board may show of a session, as supabase/migrations/007_public_board.sql builds it.
+// max_wager and results come from 012_board_bets.sql; a database without it leaves them out.
 export type Board = {
   title: string;
   session: GameSession;
@@ -343,6 +344,18 @@ export type Board = {
   rounds: (Pick<Round, "id" | "name"> & {
     categories: (Pick<Category, "id" | "name"> & { questions: Pick<Question, "id" | "points">[] })[];
   })[];
-  question: (Pick<Question, "id" | "points" | "is_double" | "image_url"> & { text: string | null; answer: string | null }) | null;
-  final: { category: string | null; text: string | null; answer: string | null } | null;
+  question:
+    | (Pick<Question, "id" | "points" | "is_double" | "image_url"> & {
+        text: string | null;
+        answer: string | null;
+        max_wager?: number | null;
+      })
+    | null;
+  final: {
+    category: string | null;
+    text: string | null;
+    answer: string | null;
+    // wager stays null until the host judges that team.
+    results?: { team_id: string; wager: number | null; is_correct: boolean | null }[] | null;
+  } | null;
 };
