@@ -111,7 +111,7 @@ export default function TeamsEditor({ gameId, teams, setTeams }: Props) {
                 }))}
                 onBlur={() => saveTeamName(team.id)}
                 onKeyDown={(e) => { if (e.key === "Enter") (e.target as HTMLInputElement).blur(); }}
-                className="flex-1 min-w-0 bg-white/5 border border-white/10 rounded px-1.5 py-0.5 text-xs text-white font-chakra focus:outline-none focus:border-[#FFDB58]/40 focus:bg-white/8"
+                className="flex-1 min-w-0 bg-white/5 border border-white/10 rounded px-1.5 py-0.5 text-xs text-white focus:outline-none focus:border-[#FFDB58]/40 focus:bg-white/8"
                 style={{ borderLeftColor: edit.color, borderLeftWidth: 2 }}
               />
 
@@ -128,14 +128,14 @@ export default function TeamsEditor({ gameId, teams, setTeams }: Props) {
 
       <button
         onClick={addTeam}
-        className="mt-2 w-full flex items-center justify-center gap-1 py-1.5 rounded-lg border border-dashed border-white/10 text-white/25 text-[10px] hover:border-[#FFDB58]/30 hover:text-[#FFDB58]/50 transition-all font-chakra"
+        className="mt-2 w-full flex items-center justify-center gap-1 py-1.5 rounded-lg border border-dashed border-white/10 text-white/25 text-[10px] hover:border-[#FFDB58]/30 hover:text-[#FFDB58]/50 transition-all"
       >
         <Plus className="w-3 h-3" />
         Add Team
       </button>
 
       {teams.length < 2 && (
-        <p className="mt-1.5 text-[9px] text-[#E0115F]/60 font-chakra flex items-center gap-1">
+        <p className="mt-1.5 text-[9px] text-[#E0115F]/60 flex items-center gap-1">
           <AlertTriangle className="w-2.5 h-2.5" />
           Need at least 2 teams to start
         </p>

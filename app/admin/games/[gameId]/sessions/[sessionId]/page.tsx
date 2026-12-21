@@ -88,7 +88,7 @@ export default async function SessionStatsPage({
       <div className="flex items-center gap-3">
         <Link href={`/admin/games/${gameId}`}>
           <Button variant="ghost" size="sm"
-            className="text-white/40 hover:text-white hover:bg-white/5 gap-1.5 -ml-2 font-chakra">
+            className="text-white/40 hover:text-white hover:bg-white/5 gap-1.5 -ml-2">
             <ArrowLeft className="w-4 h-4" />
             Back to Editor
           </Button>
@@ -98,7 +98,7 @@ export default async function SessionStatsPage({
           <h1 className="font-russo text-lg text-white uppercase tracking-widest">
             {game.title} — Session Stats
           </h1>
-          <p className="text-xs text-white/40 font-chakra mt-0.5">
+          <p className="text-xs text-white/40 mt-0.5">
             Played {formatDistanceToNow(session.started_at)}
             {duration ? ` · ${duration} min` : ""}
           </p>
@@ -112,19 +112,19 @@ export default async function SessionStatsPage({
           { value: attempts?.filter((a) => a.is_correct).length ?? 0, label: "Correct", color: "text-[#228B22]" },
           { value: attempts?.filter((a) => !a.is_correct).length ?? 0, label: "Wrong", color: "text-[#E0115F]" },
         ].map((s) => (
-          <div key={s.label} className="j-card p-4">
+          <div key={s.label} className="rounded-lg border bg-card p-4">
             <div className={`font-russo text-2xl ${s.color}`}>{s.value}</div>
-            <div className="text-xs text-white/40 font-chakra mt-0.5">{s.label}</div>
+            <div className="text-xs text-white/40 mt-0.5">{s.label}</div>
           </div>
         ))}
-        <div className="j-card p-4">
+        <div className="rounded-lg border bg-card p-4">
           {winner && (
             <>
               <div className="flex items-center gap-1.5 mb-0.5">
                 <Trophy className="w-3.5 h-3.5 text-[#FFDB58]" />
                 <div className="font-russo text-sm text-white truncate uppercase tracking-wider">{winner.team?.name}</div>
               </div>
-              <div className="text-xs text-white/40 font-chakra">Winner · {formatDollars(winner.score)}</div>
+              <div className="text-xs text-white/40">Winner · {formatDollars(winner.score)}</div>
             </>
           )}
         </div>
@@ -138,34 +138,34 @@ export default async function SessionStatsPage({
         </div>
         <div className="space-y-3">
           {teamStats.map((st, i) => (
-            <div key={st.id} className="j-card overflow-hidden">
+            <div key={st.id} className="rounded-lg border bg-card overflow-hidden">
               <div className="flex items-center justify-between px-5 py-3 border-b border-white/8">
                 <div className="flex items-center gap-3">
                   <span className="text-sm text-white/30 font-russo w-5">#{i + 1}</span>
                   <div className="w-3 h-3 rounded-full flex-shrink-0" style={{ backgroundColor: st.team?.color }} />
                   <span className="font-russo text-white uppercase tracking-wider text-sm">{st.team?.name}</span>
                 </div>
-                <span className="font-russo text-xl text-[#FFDB58] gold-glow">{formatDollars(st.score)}</span>
+                <span className="font-russo text-xl text-[#FFDB58]">{formatDollars(st.score)}</span>
               </div>
 
               <div className="px-5 py-3 flex items-center gap-6">
                 <div className="flex items-center gap-1.5">
                   <CheckCircle2 className="w-4 h-4 text-[#228B22]" />
-                  <span className="text-sm text-white/70 font-chakra">{st.correct} correct</span>
-                  <span className="text-xs text-[#228B22]/70 font-chakra">(+{formatDollars(st.earned)})</span>
+                  <span className="text-sm text-white/70">{st.correct} correct</span>
+                  <span className="text-xs text-[#228B22]/70">(+{formatDollars(st.earned)})</span>
                 </div>
                 <div className="flex items-center gap-1.5">
                   <XCircle className="w-4 h-4 text-[#E0115F]/70" />
-                  <span className="text-sm text-white/70 font-chakra">{st.wrong} wrong</span>
+                  <span className="text-sm text-white/70">{st.wrong} wrong</span>
                   {st.lost > 0 && (
-                    <span className="text-xs text-[#E0115F]/70 font-chakra">(-{formatDollars(st.lost)})</span>
+                    <span className="text-xs text-[#E0115F]/70">(-{formatDollars(st.lost)})</span>
                   )}
                 </div>
                 {st.final && (
                   <div className="flex items-center gap-1.5">
                     <Star className={`w-4 h-4 ${st.final.is_correct ? "text-[#228B22]" : "text-[#E0115F]/70"}`} />
-                    <span className="text-sm text-white/70 font-chakra">Final Jeopardy {st.final.is_correct ? "correct" : "wrong"}</span>
-                    <span className={`text-xs font-chakra ${st.final.is_correct ? "text-[#228B22]/70" : "text-[#E0115F]/70"}`}>
+                    <span className="text-sm text-white/70">Final Jeopardy {st.final.is_correct ? "correct" : "wrong"}</span>
+                    <span className={`text-xs ${st.final.is_correct ? "text-[#228B22]/70" : "text-[#E0115F]/70"}`}>
                       ({st.final.is_correct ? "+" : "-"}{formatDollars(st.final.wager_amount)})
                     </span>
                   </div>
@@ -177,7 +177,7 @@ export default async function SessionStatsPage({
                   {(Object.entries(st.tierMap) as [string, { correct: number; wrong: number }][])
                     .sort(([a], [b]) => Number(a) - Number(b))
                     .map(([pts, counts]) => (
-                      <div key={pts} className="flex items-center gap-1.5 bg-white/5 border border-white/8 rounded-lg px-2.5 py-1 text-xs font-chakra">
+                      <div key={pts} className="flex items-center gap-1.5 bg-white/5 border border-white/8 rounded-lg px-2.5 py-1 text-xs">
                         <span className="font-russo text-[#FFDB58]/80">${pts}</span>
                         <span className="text-[#228B22]">{counts.correct}✓</span>
                         {counts.wrong > 0 && <span className="text-[#E0115F]/70">{counts.wrong}✗</span>}
@@ -197,7 +197,7 @@ export default async function SessionStatsPage({
             <h2 className="font-russo text-sm text-white uppercase tracking-widest">Question Log</h2>
             <div className="flex-1 h-px bg-gradient-to-r from-white/10 to-transparent" />
           </div>
-          <div className="j-card overflow-hidden">
+          <div className="rounded-lg border bg-card overflow-hidden">
             <table className="w-full text-sm">
               <thead>
                 <tr className="border-b border-white/8">
@@ -215,10 +215,10 @@ export default async function SessionStatsPage({
                       <td className="px-4 py-2.5">
                         <div className="flex items-center gap-2">
                           <div className="w-2 h-2 rounded-full flex-shrink-0" style={{ backgroundColor: ansTeam?.color }} />
-                          <span className="text-white/70 font-chakra">{ansTeam?.name ?? "Unknown"}</span>
+                          <span className="text-white/70">{ansTeam?.name ?? "Unknown"}</span>
                         </div>
                       </td>
-                      <td className="px-4 py-2.5 text-white/40 max-w-xs truncate font-chakra">
+                      <td className="px-4 py-2.5 text-white/40 max-w-xs truncate">
                         <span className="font-russo text-[#FFDB58]/70 mr-2">${attempt.question?.points}</span>
                         {attempt.question?.text}
                       </td>

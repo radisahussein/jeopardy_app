@@ -69,7 +69,7 @@ export default function SessionLauncher({ game }: { game: GameWithRounds }) {
         onClick={startSession}
         disabled={launchingSession || game.rounds.length === 0}
         title={game.teams.length < 2 ? "Add at least 2 teams first" : undefined}
-        className="btn-gold h-9 px-4 gap-2 text-sm rounded-lg disabled:opacity-40"
+        className="h-9 px-4 gap-2 text-sm rounded-lg disabled:opacity-40"
       >
         <Play className="w-4 h-4" />
         {launchingSession ? "Starting..." : "Start Session"}
@@ -87,16 +87,16 @@ export default function SessionLauncher({ game }: { game: GameWithRounds }) {
               </DialogTitle>
             </DialogHeader>
             <div className="space-y-4 mt-2">
-              <p className="text-sm text-white/40 font-chakra">Open these URLs on the correct devices.</p>
+              <p className="text-sm text-white/40">Open these URLs on the correct devices.</p>
               <div className="space-y-3">
                 <UrlCard label="Presentation Board (TV / Main Screen)" url={sessionModal.boardUrl} onCopy={() => copyToClipboard(sessionModal.boardUrl)} />
                 <UrlCard label="Host Controls (Phone / Second Device)" url={sessionModal.runUrl} onCopy={() => copyToClipboard(sessionModal.runUrl)} />
               </div>
               <div className="flex items-center justify-between pt-2">
-                <Button variant="ghost" onClick={() => setSessionModal(null)} className="text-white/40 hover:text-white font-chakra">Close</Button>
+                <Button variant="ghost" onClick={() => setSessionModal(null)} className="text-white/40 hover:text-white">Close</Button>
                 <Button
                   onClick={() => { setSessionModal(null); router.push(sessionModal.runUrl); }}
-                  className="btn-gold h-9 px-5 rounded-lg text-sm gap-2"
+                  className="h-9 px-5 rounded-lg text-sm gap-2"
                 >
                   Open Host Controls
                   <ExternalLink className="w-3.5 h-3.5" />
@@ -115,7 +115,7 @@ function UrlCard({ label, url, onCopy }: { label: string; url: string; onCopy: (
     <div className="rounded-xl p-3 bg-white/4 border border-white/8">
       <div className="text-[10px] font-russo text-[#FFDB58]/60 uppercase tracking-widest mb-2">{label}</div>
       <div className="flex items-center gap-2">
-        <code className="text-xs text-white/60 flex-1 break-all font-chakra bg-black/30 rounded px-2 py-1">{url}</code>
+        <code className="text-xs text-white/60 flex-1 break-all bg-black/30 rounded px-2 py-1">{url}</code>
         <Button variant="ghost" size="sm" onClick={onCopy} className="h-7 w-7 p-0 flex-shrink-0 text-white/30 hover:text-[#FFDB58]">
           <Copy className="w-3.5 h-3.5" />
         </Button>

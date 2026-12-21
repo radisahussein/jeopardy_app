@@ -4,131 +4,133 @@
 
 @custom-variant dark (&:is(.dark *));
 
+@theme {
+  --color-ink-950: #060A26; /* TV stage, phone action bar, dialog overlay base */
+  --color-ink-900: #0B1036; /* page ground */
+  --color-ink-850: #111850; /* cards, category headers, score cards */
+  --color-ink-800: #18215F; /* inputs, hover step, answer block */
+  --color-ink-700: #202C7A; /* TV live tile face, selected row */
+  --color-ink-600: #2E3B96; /* pressed fill, strong divider; never a text ground */
+  --color-line: #222B66; /* decorative hairline: card edges, dividers */
+  --color-line-strong: #6470C0; /* input and control borders */
+  --color-fg: #FFFFFF;
+  --color-fg-2: #C8CDF0; /* secondary text */
+  --color-fg-3: #A3AADB; /* meta, captions, placeholders */
+  --color-fg-off: #7880B4; /* disabled text only */
+  --color-gold: #FFDB58;
+  --color-gold-hover: #FFE68C;
+  --color-on-gold: #060A26;
+  --color-correct: #4ADE80; /* verdict text and icons on ink */
+  --color-correct-fill: #17804A; /* verdict buttons and bands, white text */
+  --color-correct-fill-hover: #146C3F;
+  --color-correct-tint: #0F313D; /* score-card flash */
+  --color-incorrect: #FF6B93;
+  --color-incorrect-fill: #E0115F;
+  --color-incorrect-fill-hover: #C70E54;
+  --color-incorrect-tint: #3A103F;
+  --color-neutral: #B4BAE0; /* no answer, skipped */
+
+  --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+  --ease-in-out: cubic-bezier(0.77, 0, 0.175, 1);
+  --ease-drawer: cubic-bezier(0.32, 0.72, 0, 1);
+
+  --shadow-float: 0 12px 32px -8px rgb(0 0 0 / 0.6), 0 2px 6px rgb(0 0 0 / 0.4), 0 0 0 1px rgb(255 255 255 / 0.08);
+  --shadow-bar: 0 -8px 24px -12px rgb(0 0 0 / 0.6);
+
+  /* Desktop page title: Russo One 28/34, always uppercase. */
+  --text-title: 1.75rem;
+  --text-title--line-height: calc(34 / 28);
+  --text-title--letter-spacing: 0.04em;
+}
+
 @theme inline {
+  --font-sans: var(--font-chakra), ui-sans-serif, system-ui, sans-serif;
+  --font-russo: var(--font-russo), ui-sans-serif, sans-serif;
   --color-background: var(--background);
   --color-foreground: var(--foreground);
-  --font-sans: var(--font-chakra, ui-sans-serif, system-ui, sans-serif);
-  --font-mono: ui-monospace, monospace;
-  --font-russo: var(--font-russo);
-  --font-chakra: var(--font-chakra);
-  --color-sidebar-ring: var(--sidebar-ring);
-  --color-sidebar-border: var(--sidebar-border);
-  --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
-  --color-sidebar-accent: var(--sidebar-accent);
-  --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
-  --color-sidebar-primary: var(--sidebar-primary);
-  --color-sidebar-foreground: var(--sidebar-foreground);
-  --color-sidebar: var(--sidebar);
-  --color-ring: var(--ring);
-  --color-input: var(--input);
-  --color-border: var(--border);
-  --color-destructive: var(--destructive);
-  --color-accent-foreground: var(--accent-foreground);
-  --color-accent: var(--accent);
-  --color-muted-foreground: var(--muted-foreground);
-  --color-muted: var(--muted);
-  --color-secondary-foreground: var(--secondary-foreground);
-  --color-secondary: var(--secondary);
-  --color-primary-foreground: var(--primary-foreground);
-  --color-primary: var(--primary);
-  --color-popover-foreground: var(--popover-foreground);
-  --color-popover: var(--popover);
-  --color-card-foreground: var(--card-foreground);
   --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
   --radius-sm: calc(var(--radius) * 0.6);
-  --radius-md: calc(var(--radius) * 0.8);
-  --radius-lg: var(--radius);
-  --radius-xl: calc(var(--radius) * 1.4);
+  --radius-md: var(--radius);
+  --radius-lg: calc(var(--radius) * 1.4);
+  --radius-xl: calc(var(--radius) * 2);
 }
 
 :root {
-  /* Jeopardy dark theme — Midnight Blue + Sunshine Yellow palette */
-  --background: #191970;
+  --background: #0B1036;
   --foreground: #FFFFFF;
-  --card: #0F1050;
+  --card: #111850;
   --card-foreground: #FFFFFF;
-  --popover: #0F1050;
+  --popover: #111850;
   --popover-foreground: #FFFFFF;
   --primary: #FFDB58;
-  --primary-foreground: #191970;
-  --secondary: #0A0A3E;
+  --primary-foreground: #060A26;
+  --secondary: #18215F;
   --secondary-foreground: #FFFFFF;
-  --muted: #0F1050;
-  --muted-foreground: #808080;
-  --accent: #FFDB58;
-  --accent-foreground: #191970;
+  --muted: #111850;
+  --muted-foreground: #A3AADB;
+  --accent: #18215F;
+  --accent-foreground: #FFFFFF;
   --destructive: #E0115F;
-  --border: rgba(255,255,255,0.1);
-  --input: rgba(255,255,255,0.08);
+  --border: #222B66;
+  --input: #6470C0;
   --ring: #FFDB58;
   --radius: 0.625rem;
-  --sidebar: #0F1050;
-  --sidebar-foreground: #FFFFFF;
-  --sidebar-primary: #FFDB58;
-  --sidebar-primary-foreground: #191970;
-  --sidebar-accent: #0A0A3E;
-  --sidebar-accent-foreground: #FFFFFF;
-  --sidebar-border: rgba(255,255,255,0.1);
-  --sidebar-ring: #FFDB58;
+  color-scheme: dark;
+  scrollbar-color: var(--color-ink-600) var(--color-ink-900);
 }
 
 @layer base {
   * {
-    @apply border-border outline-ring/50;
+    @apply border-border;
   }
   body {
-    @apply bg-[#191970] text-white;
+    @apply bg-background text-foreground;
+  }
+  :focus-visible {
+    outline: 2px solid var(--color-gold);
+    outline-offset: 2px;
+  }
+  ::selection {
+    background-color: var(--color-gold);
+    color: var(--color-on-gold);
+  }
+  input,
+  textarea {
+    caret-color: var(--color-gold);
   }
 }
 
-/* Font utilities */
-.font-russo { font-family: var(--font-russo), 'Impact', sans-serif; }
-.font-chakra { font-family: var(--font-chakra), 'Inter', sans-serif; }
-
-/* Jeopardy tile glow */
-.tile-glow {
-  box-shadow: 0 0 20px rgba(255,219,88,0.15), inset 0 1px 0 rgba(255,255,255,0.08);
-  transition: box-shadow 0.2s, transform 0.15s;
-}
-.tile-glow:hover {
-  box-shadow: 0 0 35px rgba(255,219,88,0.4), inset 0 1px 0 rgba(255,255,255,0.15);
+/* The brand's one cut corner. clip-path also clips a focus outline, so never use it on a focusable element. */
+@utility corner-cut {
+  clip-path: polygon(0 0, calc(100% - var(--cut, 6px)) 0, 100% var(--cut, 6px), 100% 100%, 0 100%);
 }
 
-/* Gold text glow */
-.gold-glow {
-  text-shadow: 0 0 20px rgba(255,219,88,0.6), 0 0 40px rgba(255,219,88,0.3);
+/* tw-animate dialogs and popovers keep only their fade, and press scales are already motion-safe. */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  ::before,
+  ::after {
+    --tw-enter-scale: 1 !important;
+    --tw-exit-scale: 1 !important;
+    --tw-enter-translate-x: 0 !important;
+    --tw-enter-translate-y: 0 !important;
+    --tw-exit-translate-x: 0 !important;
+    --tw-exit-translate-y: 0 !important;
+    scroll-behavior: auto !important;
+  }
 }
-
-/* Dark card styles */
-.j-card {
-  background: #0F1050;
-  border: 1px solid rgba(255,255,255,0.08);
-  border-radius: 12px;
-}
-
-/* Gold CTA button */
-.btn-gold {
-  background: #FFDB58;
-  color: #191970;
-  font-family: var(--font-russo), sans-serif;
-  font-weight: 400;
-  letter-spacing: 0.05em;
-  text-transform: uppercase;
-  transition: all 0.15s;
-}
-.btn-gold:hover {
-  background: #FFE680;
-  box-shadow: 0 0 20px rgba(255,219,88,0.4);
-}
-
-/* Dark input */
-.j-input {
-  background: rgba(255,255,255,0.06) !important;
-  border: 1px solid rgba(255,255,255,0.12) !important;
-  color: white !important;
-}
-.j-input:focus {
-  border-color: #FFDB58 !important;
-  box-shadow: 0 0 0 2px rgba(255,219,88,0.15) !important;
-}
-.j-input::placeholder { color: rgba(255,255,255,0.3) !important; }

@@ -55,7 +55,7 @@ export default function NewGamePage() {
     <div className="max-w-md mx-auto">
       <div className="flex items-center gap-3 mb-8">
         <Button variant="ghost" size="sm" onClick={() => router.back()}
-          className="text-white/40 hover:text-white hover:bg-white/5 gap-1.5 -ml-2 font-chakra">
+          className="text-white/40 hover:text-white hover:bg-white/5 gap-1.5 -ml-2">
           <ArrowLeft className="w-4 h-4" />
           Back
         </Button>
@@ -63,27 +63,27 @@ export default function NewGamePage() {
         <h1 className="font-russo text-xl text-white uppercase tracking-widest">New Game</h1>
       </div>
 
-      <div className="j-card p-7 space-y-6">
+      <div className="rounded-lg border bg-card p-7 space-y-6">
         <div>
           <h2 className="font-russo text-base text-[#FFDB58] uppercase tracking-widest mb-1">Game Title</h2>
-          <p className="text-white/40 text-sm font-chakra">Configure teams, rules, and questions after creation.</p>
+          <p className="text-white/40 text-sm">Configure teams, rules, and questions after creation.</p>
         </div>
 
         <div className="space-y-2">
-          <Label className="text-white/70 text-xs font-chakra uppercase tracking-wider">Title</Label>
+          <Label className="text-white/70 text-xs uppercase tracking-wider">Title</Label>
           <Input
             value={title}
             onChange={(e) => setTitle(e.target.value)}
             onKeyDown={(e) => { if (e.key === "Enter") handleCreate(); }}
             placeholder="e.g. Office Trivia Night"
-            className="j-input h-11 font-chakra"
+            className="h-11"
             autoFocus
           />
         </div>
 
         <div className="flex justify-end">
           <Button onClick={handleCreate} disabled={!title.trim() || loading}
-            className="btn-gold h-10 px-6 text-sm rounded-lg">
+            className="h-10 px-6 text-sm rounded-lg">
             {loading ? "Creating..." : "Create Game"}
           </Button>
         </div>

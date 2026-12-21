@@ -76,7 +76,7 @@ export default function JsonImport({ game, onImported }: Props) {
       <a
         href="/jeopardy-template.json"
         download="jeopardy-template.json"
-        className="inline-flex items-center gap-1.5 text-white/25 hover:text-white/50 font-chakra text-xs h-9 px-2 transition-colors"
+        className="inline-flex items-center gap-1.5 text-white/25 hover:text-white/50 text-xs h-9 px-2 transition-colors"
         title="Download JSON template"
       >
         <FileJson className="w-3.5 h-3.5" />
@@ -86,7 +86,7 @@ export default function JsonImport({ game, onImported }: Props) {
         variant="ghost"
         size="sm"
         onClick={() => fileInputRef.current?.click()}
-        className="gap-1.5 text-white/40 hover:text-[#FFDB58] hover:bg-[#FFDB58]/5 border border-white/10 hover:border-[#FFDB58]/20 font-chakra text-xs h-9 px-3"
+        className="gap-1.5 text-white/40 hover:text-[#FFDB58] hover:bg-[#FFDB58]/5 border border-white/10 hover:border-[#FFDB58]/20 text-xs h-9 px-3"
       >
         <Upload className="w-3.5 h-3.5" />
         Import JSON
@@ -136,13 +136,13 @@ function JsonImportModal({
             ].map((s) => (
               <div key={s.label} className="bg-white/5 rounded-xl p-3 text-center border border-white/8">
                 <div className="font-russo text-2xl text-[#FFDB58]">{s.value}</div>
-                <div className="text-[10px] text-white/40 font-chakra uppercase tracking-wider mt-0.5">{s.label}</div>
+                <div className="text-[10px] text-white/40 uppercase tracking-wider mt-0.5">{s.label}</div>
               </div>
             ))}
           </div>
 
           {doubles > 0 && (
-            <div className="flex items-center gap-2 text-xs text-[#FFDB58]/70 font-chakra">
+            <div className="flex items-center gap-2 text-xs text-[#FFDB58]/70">
               <Star className="w-3 h-3 fill-[#FFDB58] text-[#FFDB58]" />
               {doubles} double point question{doubles !== 1 ? "s" : ""}
             </div>
@@ -152,7 +152,7 @@ function JsonImportModal({
               <Star className="w-3 h-3 fill-[#FFDB58] text-[#FFDB58] mt-0.5 flex-shrink-0" />
               <div>
                 <div className="text-xs font-russo text-[#FFDB58] uppercase tracking-wider">Final Jeopardy included</div>
-                <div className="text-[10px] text-[#FFDB58]/60 font-chakra mt-0.5">Category: {data.final_jeopardy.category}</div>
+                <div className="text-[10px] text-[#FFDB58]/60 mt-0.5">Category: {data.final_jeopardy.category}</div>
               </div>
             </div>
           )}
@@ -161,7 +161,7 @@ function JsonImportModal({
             {data.rounds.map((r, i) => (
               <div key={i} className="flex items-center justify-between px-3 py-2 rounded-lg bg-white/4 border border-white/8">
                 <span className="text-xs font-russo text-white uppercase tracking-wider">{r.name}</span>
-                <div className="flex items-center gap-2 text-[10px] text-white/30 font-chakra">
+                <div className="flex items-center gap-2 text-[10px] text-white/30">
                   <span>{r.categories.length} cat</span>
                   <span>·</span>
                   <span>{r.categories.reduce((s, c) => s + c.questions.length, 0)} q</span>
@@ -170,14 +170,14 @@ function JsonImportModal({
             ))}
           </div>
 
-          <p className="text-xs text-white/30 font-chakra">
+          <p className="text-xs text-white/30">
             These rounds will be <span className="text-white/50">appended</span> to any existing rounds.
           </p>
 
           <div className="flex items-center justify-between pt-1">
             <Button variant="ghost" onClick={onClose} disabled={importing}
-              className="text-white/40 hover:text-white font-chakra">Cancel</Button>
-            <Button onClick={onConfirm} disabled={importing} className="btn-gold h-9 px-5 rounded-lg text-sm gap-2">
+              className="text-white/40 hover:text-white">Cancel</Button>
+            <Button onClick={onConfirm} disabled={importing} className="h-9 px-5 rounded-lg text-sm gap-2">
               <Upload className="w-3.5 h-3.5" />
               {importing ? "Importing..." : "Import"}
             </Button>

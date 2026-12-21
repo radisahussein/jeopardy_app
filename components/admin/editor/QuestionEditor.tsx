@@ -51,20 +51,20 @@ export default function QuestionEditor({ question: initialQ, onSave, onClose }: 
             <Label className="text-xs font-russo text-white/50 uppercase tracking-wider">Point Value</Label>
             <Input type="number" value={q.points}
               onChange={(e) => update({ points: parseInt(e.target.value) || 0 })}
-              className="j-input h-9 font-russo text-[#FFDB58]" min={0} step={100} />
+              className="h-9 font-russo text-[#FFDB58]" min={0} step={100} />
           </div>
           <div className="space-y-1.5">
             <Label className="text-xs font-russo text-white/50 uppercase tracking-wider">Question Text</Label>
             <textarea value={q.text} onChange={(e) => update({ text: e.target.value })}
               placeholder="Enter the question text..."
               rows={3}
-              className="w-full px-3 py-2.5 text-sm rounded-lg resize-none font-chakra bg-white/6 border border-white/12 text-white placeholder:text-white/30 focus:outline-none focus:ring-2 focus:ring-[#FFDB58]/20 focus:border-[#FFDB58]/50" />
+              className="w-full px-3 py-2.5 text-sm rounded-lg resize-none bg-white/6 border border-white/12 text-white placeholder:text-white/30 focus:outline-none focus:ring-2 focus:ring-[#FFDB58]/20 focus:border-[#FFDB58]/50" />
           </div>
           <div className="space-y-1.5">
             <Label className="text-xs font-russo text-white/50 uppercase tracking-wider">Answer (host only)</Label>
             <Input value={q.answer} onChange={(e) => update({ answer: e.target.value })}
               placeholder="The correct answer..."
-              className="j-input h-9 font-chakra" />
+              className="h-9" />
           </div>
           <div className="space-y-1.5">
             <Label className="text-xs font-russo text-white/50 uppercase tracking-wider">Image (optional)</Label>
@@ -87,7 +87,7 @@ export default function QuestionEditor({ question: initialQ, onSave, onClose }: 
                 className="w-full flex items-center justify-center gap-2 h-20 rounded-lg border border-dashed border-white/15 text-white/30 hover:border-white/30 hover:text-white/50 transition-colors disabled:opacity-50"
               >
                 <ImageIcon className="w-4 h-4" />
-                <span className="text-xs font-chakra">{uploading ? "Uploading…" : "Click to upload image"}</span>
+                <span className="text-xs">{uploading ? "Uploading…" : "Click to upload image"}</span>
               </button>
             )}
           </div>
@@ -101,7 +101,7 @@ export default function QuestionEditor({ question: initialQ, onSave, onClose }: 
               <Star className={`w-4 h-4 ${q.is_double ? "text-[#FFDB58] fill-[#FFDB58]" : "text-white/20"}`} />
               <div>
                 <div className="text-sm font-russo text-white uppercase tracking-wider">Double Points</div>
-                <div className="text-xs text-white/40 font-chakra">Team wagers points before the question</div>
+                <div className="text-xs text-white/40">Team wagers points before the question</div>
               </div>
             </div>
             {q.is_double && (
@@ -110,28 +110,28 @@ export default function QuestionEditor({ question: initialQ, onSave, onClose }: 
                   <input type="radio" checked={q.double_type === "wagerable"}
                     onChange={() => update({ double_type: "wagerable", double_max_wager: null })}
                     className="accent-[#FFDB58]" />
-                  <span className="text-sm text-white/70 font-chakra">Team chooses wager (up to their score)</span>
+                  <span className="text-sm text-white/70">Team chooses wager (up to their score)</span>
                 </label>
                 <div className="flex items-center gap-3">
                   <label className="flex items-center gap-2.5 cursor-pointer">
                     <input type="radio" checked={q.double_type === "static_max"}
                       onChange={() => update({ double_type: "static_max" })}
                       className="accent-[#FFDB58]" />
-                    <span className="text-sm text-white/70 font-chakra">Fixed max wager</span>
+                    <span className="text-sm text-white/70">Fixed max wager</span>
                   </label>
                   {q.double_type === "static_max" && (
                     <Input type="number" value={q.double_max_wager ?? ""}
                       onChange={(e) => update({ double_max_wager: parseInt(e.target.value) || null })}
                       placeholder="1000"
-                      className="j-input h-8 w-24 text-sm font-russo text-[#FFDB58]" min={0} />
+                      className="h-8 w-24 text-sm font-russo text-[#FFDB58]" min={0} />
                   )}
                 </div>
               </div>
             )}
           </div>
           <div className="flex justify-between pt-2">
-            <Button variant="ghost" onClick={onClose} className="text-white/40 hover:text-white font-chakra">Cancel</Button>
-            <Button onClick={() => onSave(q)} className="btn-gold h-9 px-5 rounded-lg text-sm">Save Question</Button>
+            <Button variant="ghost" onClick={onClose} className="text-white/40 hover:text-white">Cancel</Button>
+            <Button onClick={() => onSave(q)} className="h-9 px-5 rounded-lg text-sm">Save Question</Button>
           </div>
         </div>
       </DialogContent>

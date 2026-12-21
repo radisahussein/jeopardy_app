@@ -58,7 +58,7 @@ export default function FinalLeaderboard({ title, sessionTeams }: Props) {
       >
         <div className="flex items-center justify-center gap-3 mb-2">
           <Trophy className="w-10 h-10 text-[#FFDB58]" />
-          <h1 className="text-5xl font-black text-white tracking-tight">
+          <h1 className="text-5xl font-bold text-white tracking-tight">
             FINAL SCORES
           </h1>
           <Trophy className="w-10 h-10 text-[#FFDB58]" />
@@ -80,13 +80,13 @@ export default function FinalLeaderboard({ title, sessionTeams }: Props) {
               className="flex flex-col items-center flex-1"
             >
               <div
-                className="w-12 h-12 rounded-full mb-3 flex items-center justify-center text-white font-black text-lg border-2 border-white/20"
+                className="w-12 h-12 rounded-full mb-3 flex items-center justify-center text-white font-bold text-lg border-2 border-white/20"
                 style={{ backgroundColor: second.team?.color }}
               >
                 2
               </div>
               <div className="text-white font-bold text-sm text-center mb-1">{second.team?.name}</div>
-              <div className="text-[#FFDB58] font-black text-xl">{formatDollars(second.score)}</div>
+              <div className="text-[#FFDB58] font-bold text-xl">{formatDollars(second.score)}</div>
               <div
                 className="mt-3 w-full rounded-t-lg flex items-end justify-center"
                 style={{ height: 90, background: "linear-gradient(to top, #0A0A3E, #2a35a0)" }}
@@ -111,13 +111,13 @@ export default function FinalLeaderboard({ title, sessionTeams }: Props) {
                 <Star className="w-8 h-8 text-[#FFDB58] fill-[#FFDB58] mx-auto mb-2" />
               </motion.div>
               <div
-                className="w-14 h-14 rounded-full mb-3 flex items-center justify-center text-white font-black text-xl border-2 border-[#FFDB58]"
+                className="w-14 h-14 rounded-full mb-3 flex items-center justify-center text-white font-bold text-xl border-2 border-[#FFDB58]"
                 style={{ backgroundColor: first.team?.color }}
               >
                 1
               </div>
               <div className="text-white font-bold text-base text-center mb-1">{first.team?.name}</div>
-              <div className="text-[#FFDB58] font-black text-2xl">{formatDollars(first.score)}</div>
+              <div className="text-[#FFDB58] font-bold text-2xl">{formatDollars(first.score)}</div>
               <div
                 className="mt-3 w-full rounded-t-lg flex items-end justify-center"
                 style={{ height: 130, background: "linear-gradient(to top, #FFDB58, #FFD54F)" }}
@@ -136,13 +136,13 @@ export default function FinalLeaderboard({ title, sessionTeams }: Props) {
               className="flex flex-col items-center flex-1"
             >
               <div
-                className="w-12 h-12 rounded-full mb-3 flex items-center justify-center text-white font-black text-lg border-2 border-white/20"
+                className="w-12 h-12 rounded-full mb-3 flex items-center justify-center text-white font-bold text-lg border-2 border-white/20"
                 style={{ backgroundColor: third.team?.color }}
               >
                 3
               </div>
               <div className="text-white font-bold text-sm text-center mb-1">{third.team?.name}</div>
-              <div className="text-[#FFDB58] font-black text-xl">{formatDollars(third.score)}</div>
+              <div className="text-[#FFDB58] font-bold text-xl">{formatDollars(third.score)}</div>
               <div
                 className="mt-3 w-full rounded-t-lg flex items-end justify-center"
                 style={{ height: 60, background: "linear-gradient(to top, #0A0A3E, #2a35a0)" }}

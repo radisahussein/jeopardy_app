@@ -58,10 +58,10 @@ export default function QuestionPanel({
           </div>
         )}
         <div className="font-russo text-2xl text-[#FFDB58] mb-2">${question.points}</div>
-        <div className="text-sm font-chakra text-white/80 leading-relaxed">
+        <div className="text-sm text-white/80 leading-relaxed">
           {question.text || "(No question text)"}
         </div>
-        <div className="mt-3 pt-3 border-t border-white/10 text-xs font-chakra text-white/40">
+        <div className="mt-3 pt-3 border-t border-white/10 text-xs text-white/40">
           <span className="text-[#FFDB58]/60 font-russo uppercase tracking-wider text-[10px]">Answer: </span>
           {question.answer || "(No answer)"}
         </div>
@@ -85,11 +85,11 @@ export default function QuestionPanel({
             {isCorrect ? "✓ Correct!" : "✗ Incorrect!"}
           </div>
           <div className="text-xs font-russo text-white/40 uppercase tracking-widest mb-2">Answer</div>
-          <div className="text-lg font-chakra text-white font-semibold">
+          <div className="text-lg text-white font-semibold">
             {question.answer || "(No answer)"}
           </div>
         </div>
-        <Button onClick={onDismissResult} className="w-full btn-gold h-11 rounded-lg font-russo uppercase tracking-widest text-sm">
+        <Button onClick={onDismissResult} className="w-full h-11 rounded-lg font-russo uppercase tracking-widest text-sm">
           Back to Board
         </Button>
       </div>
@@ -103,11 +103,11 @@ export default function QuestionPanel({
         <div className="rounded-xl p-5 border bg-[#808080]/10 border-[#808080]/40 text-center">
           <div className="font-russo text-2xl text-[#808080] uppercase tracking-widest mb-2">No Answer</div>
           <div className="text-xs font-russo text-white/40 uppercase tracking-widest mb-2">The answer was</div>
-          <div className="text-lg font-chakra text-white font-semibold">
+          <div className="text-lg text-white font-semibold">
             {question.answer || "(No answer)"}
           </div>
         </div>
-        <Button onClick={onDismissResult} className="w-full btn-gold h-11 rounded-lg font-russo uppercase tracking-widest text-sm">
+        <Button onClick={onDismissResult} className="w-full h-11 rounded-lg font-russo uppercase tracking-widest text-sm">
           Back to Board
         </Button>
       </div>
@@ -122,16 +122,16 @@ export default function QuestionPanel({
     return (
       <div className="space-y-3">
         {questionCard}
-        <div className="j-card p-4 space-y-3">
+        <div className="rounded-lg border bg-card p-4 space-y-3">
           <h3 className="text-[10px] font-russo text-[#FFDB58]/60 uppercase tracking-widest">Set Wager</h3>
 
           <div className="space-y-2">
-            <p className="text-xs text-white/40 font-chakra">Who picked this question?</p>
+            <p className="text-xs text-white/40">Who picked this question?</p>
             <div className="grid grid-cols-2 gap-2">
               {game.teams.map((t) => (
                 <button key={t.id}
                   onClick={() => setSelectedPickerTeamId(t.id)}
-                  className={`py-2 px-3 rounded-lg border text-xs font-chakra font-medium transition-all ${
+                  className={`py-2 px-3 rounded-lg border text-xs font-medium transition-all ${
                     selectedPickerTeamId === t.id
                       ? "border-[#FFDB58]/40 bg-[#FFDB58]/10 text-[#FFDB58]"
                       : "border-white/10 text-white/50 hover:border-white/20"
@@ -146,21 +146,21 @@ export default function QuestionPanel({
 
           <div className="space-y-2">
             <div className="flex items-center justify-between">
-              <p className="text-xs text-white/40 font-chakra">Wager amount</p>
+              <p className="text-xs text-white/40">Wager amount</p>
               <span className="text-xs text-[#FFDB58]/50 font-russo">Max: {formatDollars(maxWager)}</span>
             </div>
             <Input type="number" value={wagerInput}
               onChange={(e) => setWagerInput(parseInt(e.target.value) || 0)}
-              min={5} max={maxWager} className="j-input h-9 font-russo text-[#FFDB58]" />
+              min={5} max={maxWager} className="h-9 font-russo text-[#FFDB58]" />
           </div>
 
           <Button onClick={() => selectedPickerTeamId && onConfirmWager(selectedPickerTeamId, wagerInput)} disabled={!selectedPickerTeamId || wagerInput < 5 || wagerInput > maxWager}
-            className="w-full btn-gold h-10 rounded-lg font-russo disabled:opacity-40">
+            className="w-full h-10 rounded-lg font-russo disabled:opacity-40">
             Confirm Wager
           </Button>
         </div>
         <Button variant="ghost" onClick={onCancel}
-          className="w-full text-white/25 hover:text-white/50 text-xs font-chakra">
+          className="w-full text-white/25 hover:text-white/50 text-xs">
           <Square className="w-3 h-3 mr-1.5" />
           Cancel / Return to Board
         </Button>
@@ -186,7 +186,7 @@ export default function QuestionPanel({
           </Button>
         </div>
         <Button variant="ghost" onClick={onCancel}
-          className="w-full text-white/25 hover:text-white/50 text-xs font-chakra">
+          className="w-full text-white/25 hover:text-white/50 text-xs">
           <Square className="w-3 h-3 mr-1.5" />
           Cancel / Return to Board
         </Button>
@@ -201,13 +201,13 @@ export default function QuestionPanel({
 
       {/* Attempt log */}
       {attempts.length > 0 && (
-        <div className="j-card p-3">
+        <div className="rounded-lg border bg-card p-3">
           <h3 className="text-[9px] font-russo text-white/30 uppercase tracking-widest mb-2">Attempts this question</h3>
           <div className="space-y-1">
             {game.teams.filter((t) => attemptCounts[t.id]).map((t) => (
               <div key={t.id} className="flex items-center gap-2">
                 <div className="w-2 h-2 rounded-full flex-shrink-0" style={{ backgroundColor: t.color }} />
-                <span className="text-xs text-white/60 font-chakra flex-1">{t.name}</span>
+                <span className="text-xs text-white/60 flex-1">{t.name}</span>
                 <span className="text-xs text-[#E0115F]/70 font-russo">
                   ✗ ×{attemptCounts[t.id]}
                 </span>
@@ -218,13 +218,13 @@ export default function QuestionPanel({
       )}
 
       {/* Who is guessing? */}
-      <div className="j-card p-4 space-y-3">
+      <div className="rounded-lg border bg-card p-4 space-y-3">
         <p className="text-[10px] font-russo text-white/40 uppercase tracking-widest">Who is guessing?</p>
         <div className="grid grid-cols-2 gap-2">
           {game.teams.map((t) => (
             <button key={t.id}
               onClick={() => setCurrentGuesserTeamId(currentGuesserTeamId === t.id ? null : t.id)}
-              className={`py-2 px-3 rounded-lg border text-xs font-chakra font-medium transition-all text-left ${
+              className={`py-2 px-3 rounded-lg border text-xs font-medium transition-all text-left ${
                 currentGuesserTeamId === t.id
                   ? "border-[#FFDB58]/40 bg-[#FFDB58]/10 text-[#FFDB58]"
                   : "border-white/10 text-white/50 hover:border-white/20"
@@ -262,13 +262,13 @@ export default function QuestionPanel({
 
       {/* Skip */}
       <Button variant="ghost" onClick={onSkip}
-        className="w-full h-10 text-[#808080]/60 hover:text-[#808080] text-xs font-chakra border border-white/5 hover:border-white/10 gap-1.5">
+        className="w-full h-10 text-[#808080]/60 hover:text-[#808080] text-xs border border-white/5 hover:border-white/10 gap-1.5">
         <MinusCircle className="w-3.5 h-3.5" />
         Skip — No Answer (reveal answer, no points awarded)
       </Button>
 
       <Button variant="ghost" onClick={onCancel}
-        className="w-full text-white/25 hover:text-white/50 text-xs font-chakra">
+        className="w-full text-white/25 hover:text-white/50 text-xs">
         <Square className="w-3 h-3 mr-1.5" />
         Cancel / Return to Board
       </Button>

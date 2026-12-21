@@ -29,12 +29,12 @@ export default function FinalJeopardyEditor({
   }
 
   return (
-    <div className="j-card p-6 space-y-5">
+    <div className="rounded-lg border bg-card p-6 space-y-5">
       <div className="flex items-center gap-2 mb-1">
         <Star className="w-4 h-4 text-[#FFDB58] fill-[#FFDB58]" />
         <h2 className="font-russo text-sm text-[#FFDB58] uppercase tracking-widest">Final Jeopardy</h2>
       </div>
-      <p className="text-xs text-white/30 font-chakra -mt-3">
+      <p className="text-xs text-white/30 -mt-3">
         Category shown during wagering. Question revealed after all wagers are placed.
       </p>
 
@@ -44,7 +44,6 @@ export default function FinalJeopardyEditor({
           value={category}
           onChange={(e) => setCategory(e.target.value)}
           placeholder="e.g. World History"
-          className="j-input font-chakra"
         />
       </div>
 
@@ -55,7 +54,7 @@ export default function FinalJeopardyEditor({
           onChange={(e) => setText(e.target.value)}
           placeholder="This battle in 1815 ended Napoleon's rule..."
           rows={4}
-          className="w-full rounded-lg px-3 py-2.5 text-sm font-chakra text-white bg-[#0A0A3E] border border-white/10 focus:border-[#FFDB58]/40 focus:outline-none focus:ring-0 resize-none placeholder:text-white/20 transition-colors"
+          className="w-full rounded-lg px-3 py-2.5 text-sm text-white bg-[#0A0A3E] border border-white/10 focus:border-[#FFDB58]/40 focus:outline-none focus:ring-0 resize-none placeholder:text-white/20 transition-colors"
         />
       </div>
 
@@ -65,14 +64,13 @@ export default function FinalJeopardyEditor({
           value={answer}
           onChange={(e) => setAnswer(e.target.value)}
           placeholder="The Battle of Waterloo"
-          className="j-input font-chakra"
         />
       </div>
 
       <Button
         onClick={handleSave}
         disabled={saving || !category.trim() || !text.trim() || !answer.trim()}
-        className="btn-gold h-10 px-6 rounded-lg font-russo uppercase tracking-widest text-sm disabled:opacity-40"
+        className="h-10 px-6 rounded-lg font-russo uppercase tracking-widest text-sm disabled:opacity-40"
       >
         {saving ? "Saving..." : question ? "Update Final Jeopardy" : "Save Final Jeopardy"}
       </Button>

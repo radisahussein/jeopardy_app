@@ -18,12 +18,12 @@ export default function IdlePanel({
 }) {
   return (
     <div className="space-y-3">
-      <div className="j-card p-4 text-center">
-        <p className="text-xs text-white/40 font-chakra">Tap a question tile below to activate it on the board.</p>
+      <div className="rounded-lg border bg-card p-4 text-center">
+        <p className="text-xs text-white/40">Tap a question tile below to activate it on the board.</p>
       </div>
 
       {currentRound && (
-        <div className="j-card p-4 space-y-3">
+        <div className="rounded-lg border bg-card p-4 space-y-3">
           <h3 className="text-[10px] font-russo text-[#FFDB58]/60 uppercase tracking-widest">{currentRound.name}</h3>
           <div className="grid gap-3" style={{ gridTemplateColumns: `repeat(${Math.min(currentRound.categories.length, 3)}, minmax(0, 1fr))` }}>
             {currentRound.categories.map((cat) => (
@@ -52,9 +52,9 @@ export default function IdlePanel({
         </div>
       )}
 
-      <div className="j-card p-3 flex items-center justify-between gap-2">
+      <div className="rounded-lg border bg-card p-3 flex items-center justify-between gap-2">
         <Button variant="ghost" size="sm" onClick={onPrevRound} disabled={roundIdx <= 0}
-          className="gap-1 text-xs font-chakra text-white/40 hover:text-white hover:bg-white/5 disabled:opacity-20">
+          className="gap-1 text-xs text-white/40 hover:text-white hover:bg-white/5 disabled:opacity-20">
           <ChevronLeft className="w-3.5 h-3.5" />
           Prev
         </Button>
@@ -68,14 +68,14 @@ export default function IdlePanel({
             </Button>
           )}
           <Button variant="ghost" size="sm" onClick={onEndGame}
-            className="gap-1 text-xs font-chakra text-red-400/60 hover:text-red-400 hover:bg-red-500/10 border border-red-500/20 disabled:opacity-20">
+            className="gap-1 text-xs text-red-400/60 hover:text-red-400 hover:bg-red-500/10 border border-red-500/20 disabled:opacity-20">
             <Flag className="w-3.5 h-3.5" />
             End
           </Button>
         </div>
 
         <Button variant="ghost" size="sm" onClick={onNextRound} disabled={roundIdx >= game.rounds.length - 1}
-          className="gap-1 text-xs font-chakra text-white/40 hover:text-white hover:bg-white/5 disabled:opacity-20">
+          className="gap-1 text-xs text-white/40 hover:text-white hover:bg-white/5 disabled:opacity-20">
           Next
           <ChevronRight className="w-3.5 h-3.5" />
         </Button>

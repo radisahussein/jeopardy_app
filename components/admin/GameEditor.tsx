@@ -223,7 +223,7 @@ export default function GameEditor({ game: initialGame }: Props) {
       <div className="flex items-center justify-between">
         <div className="flex items-center gap-3">
           <Link href="/admin/dashboard">
-            <Button variant="ghost" size="sm" className="text-white/40 hover:text-white hover:bg-white/5 gap-1.5 -ml-2 font-chakra">
+            <Button variant="ghost" size="sm" className="text-white/40 hover:text-white hover:bg-white/5 gap-1.5 -ml-2">
               <ArrowLeft className="w-4 h-4" />
               Dashboard
             </Button>
@@ -231,10 +231,10 @@ export default function GameEditor({ game: initialGame }: Props) {
           <div className="h-4 w-px bg-white/15" />
           <h1 className="font-russo text-lg text-white uppercase tracking-widest">{game.title}</h1>
           {game.wrong_answer_penalty && (
-            <span className="text-[9px] font-chakra font-bold uppercase tracking-widest px-2 py-0.5 rounded-full bg-[#FFDB58]/10 text-[#FFDB58]/60 border border-[#FFDB58]/20">Penalty</span>
+            <span className="text-[9px] font-bold uppercase tracking-widest px-2 py-0.5 rounded-full bg-[#FFDB58]/10 text-[#FFDB58]/60 border border-[#FFDB58]/20">Penalty</span>
           )}
           {game.final_jeopardy_enabled && (
-            <span className="text-[9px] font-chakra font-bold uppercase tracking-widest px-2 py-0.5 rounded-full bg-[#FFDB58]/10 text-[#FFDB58]/60 border border-[#FFDB58]/20">Final Jeopardy</span>
+            <span className="text-[9px] font-bold uppercase tracking-widest px-2 py-0.5 rounded-full bg-[#FFDB58]/10 text-[#FFDB58]/60 border border-[#FFDB58]/20">Final Jeopardy</span>
           )}
         </div>
 
@@ -253,7 +253,7 @@ export default function GameEditor({ game: initialGame }: Props) {
       <div className="flex gap-5">
         {/* Left sidebar */}
         <div className="w-64 flex-shrink-0">
-          <div className="j-card overflow-hidden">
+          <div className="rounded-lg border bg-card overflow-hidden">
             {/* Rounds */}
             <div className="px-3 py-2.5 border-b border-white/8 flex items-center justify-between">
               <span className="text-[10px] font-russo text-[#FFDB58]/70 uppercase tracking-widest">Rounds</span>
@@ -274,7 +274,7 @@ export default function GameEditor({ game: initialGame }: Props) {
                 />
               ))}
               {game.rounds.length === 0 && (
-                <p className="text-[10px] text-white/20 text-center py-2 font-chakra">No rounds</p>
+                <p className="text-[10px] text-white/20 text-center py-2">No rounds</p>
               )}
               {game.final_jeopardy_enabled && (
                 <button
@@ -330,8 +330,8 @@ export default function GameEditor({ game: initialGame }: Props) {
               onSave={updateFinalJeopardyQuestion}
             />
           ) : !selectedRound ? (
-            <div className="j-card p-12 text-center" style={{ borderStyle: "dashed" }}>
-              <p className="text-white/30 font-chakra">No rounds yet. Add a round or import JSON to get started.</p>
+            <div className="rounded-lg border bg-card p-12 text-center" style={{ borderStyle: "dashed" }}>
+              <p className="text-white/30">No rounds yet. Add a round or import JSON to get started.</p>
             </div>
           ) : (
             <div className="space-y-4">
@@ -343,17 +343,17 @@ export default function GameEditor({ game: initialGame }: Props) {
                       value={newCategoryName}
                       onChange={(e) => setNewCategoryName(e.target.value)}
                       placeholder="Category name"
-                      className="j-input h-8 w-48 text-sm font-chakra"
+                      className="h-8 w-48 text-sm"
                       onKeyDown={(e) => { if (e.key === "Enter") addCategory(); if (e.key === "Escape") setAddingCategory(false); }}
                       autoFocus
                     />
-                    <Button size="sm" onClick={addCategory} className="h-8 btn-gold px-3 rounded-lg text-xs">Add</Button>
+                    <Button size="sm" onClick={addCategory} className="h-8 px-3 rounded-lg text-xs">Add</Button>
                     <Button size="sm" variant="ghost" onClick={() => setAddingCategory(false)}
-                      className="h-8 text-white/40 hover:text-white font-chakra">Cancel</Button>
+                      className="h-8 text-white/40 hover:text-white">Cancel</Button>
                   </div>
                 ) : (
                   <Button variant="ghost" size="sm" onClick={() => setAddingCategory(true)}
-                    className="gap-1.5 text-xs font-chakra text-white/40 hover:text-[#FFDB58] hover:bg-[#FFDB58]/5 border border-white/10 hover:border-[#FFDB58]/20 h-8">
+                    className="gap-1.5 text-xs text-white/40 hover:text-[#FFDB58] hover:bg-[#FFDB58]/5 border border-white/10 hover:border-[#FFDB58]/20 h-8">
                     <Plus className="w-3.5 h-3.5" />
                     Add Category
                   </Button>
@@ -361,10 +361,10 @@ export default function GameEditor({ game: initialGame }: Props) {
               </div>
 
               {selectedRound.categories.length === 0 ? (
-                <div className="j-card p-12 text-center" style={{ borderStyle: "dashed" }}>
+                <div className="rounded-lg border bg-card p-12 text-center" style={{ borderStyle: "dashed" }}>
                   <FileJson className="w-8 h-8 text-white/15 mx-auto mb-3" />
-                  <p className="text-white/30 text-sm font-chakra mb-1">No categories yet.</p>
-                  <p className="text-white/20 text-xs font-chakra">Add a category manually or import a JSON file.</p>
+                  <p className="text-white/30 text-sm mb-1">No categories yet.</p>
+                  <p className="text-white/20 text-xs">Add a category manually or import a JSON file.</p>
                 </div>
               ) : (
                 <div className="grid gap-4" style={{ gridTemplateColumns: `repeat(${Math.min(selectedRound.categories.length, 4)}, minmax(0, 1fr))` }}>
@@ -414,7 +414,7 @@ function SidebarToggle({
       }`}>
         {enabled && <Check className="w-2.5 h-2.5 text-[#191970]" />}
       </div>
-      <span className="text-[10px] text-white/50 group-hover:text-white/70 font-chakra transition-colors">{label}</span>
+      <span className="text-[10px] text-white/50 group-hover:text-white/70 transition-colors">{label}</span>
     </div>
   );
 }
@@ -451,7 +451,7 @@ function RoundItem({
           onChange={(e) => setName(e.target.value)}
           onBlur={handleBlur}
           onKeyDown={(e) => { if (e.key === "Enter") handleBlur(); if (e.key === "Escape") { setName(round.name); setEditing(false); } }}
-          className="h-6 text-xs px-1.5 flex-1 j-input font-chakra"
+          className="h-6 text-xs px-1.5 flex-1"
           autoFocus
           onClick={(e) => e.stopPropagation()}
         />
@@ -459,7 +459,7 @@ function RoundItem({
         <>
           <ChevronRight className={`w-3 h-3 flex-shrink-0 transition-transform ${isSelected ? "rotate-90 text-[#FFDB58]" : "text-white/20"}`} />
           <span className={`text-xs font-russo uppercase tracking-wide truncate flex-1 ${isSelected ? "text-[#FFDB58]" : "text-white/60"}`}>{round.name}</span>
-          <span className={`text-[10px] flex-shrink-0 font-chakra ${isSelected ? "text-[#FFDB58]/60" : "text-white/20"}`}>{round.categories.length}</span>
+          <span className={`text-[10px] flex-shrink-0 ${isSelected ? "text-[#FFDB58]/60" : "text-white/20"}`}>{round.categories.length}</span>
           <button onClick={(e) => { e.stopPropagation(); setEditing(true); }}
             className="opacity-0 group-hover:opacity-100 transition-opacity">
             <Pencil className="w-2.5 h-2.5 text-white/30 hover:text-white/70" />

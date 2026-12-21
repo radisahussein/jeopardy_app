@@ -32,7 +32,7 @@ export default function CategoryColumn({
             <Input value={name} onChange={(e) => setName(e.target.value)}
               onBlur={handleNameBlur}
               onKeyDown={(e) => { if (e.key === "Enter") handleNameBlur(); }}
-              className="h-7 text-xs j-input px-2 flex-1 font-russo uppercase tracking-wider"
+              className="h-7 text-xs px-2 flex-1 font-russo uppercase tracking-wider"
               autoFocus />
           ) : (
             <h3 className="text-xs font-russo text-white uppercase tracking-widest truncate flex-1 cursor-pointer"
@@ -58,7 +58,7 @@ export default function CategoryColumn({
             onDelete={() => onDeleteQuestion(q.id)} />
         ))}
         <button onClick={onAddQuestion}
-          className="w-full py-2.5 rounded-lg border border-dashed border-white/10 text-white/25 text-xs hover:border-[#FFDB58]/30 hover:text-[#FFDB58]/50 transition-all flex items-center justify-center gap-1 font-chakra">
+          className="w-full py-2.5 rounded-lg border border-dashed border-white/10 text-white/25 text-xs hover:border-[#FFDB58]/30 hover:text-[#FFDB58]/50 transition-all flex items-center justify-center gap-1">
           <Plus className="w-3 h-3" />
           Add Question
         </button>
@@ -76,7 +76,7 @@ function QuestionTileAdmin({ question, onEdit, onDelete }: { question: Question;
       <div className="flex items-center gap-2 min-w-0">
         <span className="text-sm font-russo text-[#FFDB58] flex-shrink-0">${question.points}</span>
         {question.is_double && <Star className="w-3 h-3 text-[#FFDB58] fill-[#FFDB58] flex-shrink-0" />}
-        <span className="text-xs text-white/40 truncate font-chakra">{question.text || "No text set"}</span>
+        <span className="text-xs text-white/40 truncate">{question.text || "No text set"}</span>
       </div>
       <button onClick={(e) => { e.stopPropagation(); onDelete(); }}
         className="opacity-0 group-hover:opacity-100 ml-2 flex-shrink-0">

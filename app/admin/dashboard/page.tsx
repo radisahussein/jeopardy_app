@@ -34,10 +34,10 @@ export default async function DashboardPage() {
       <div className="flex items-center justify-between">
         <div>
           <h1 className="font-russo text-3xl text-white uppercase tracking-widest">Dashboard</h1>
-          <p className="text-white/40 text-sm mt-1 font-chakra">Manage your Jeopardy games</p>
+          <p className="text-white/40 text-sm mt-1">Manage your Jeopardy games</p>
         </div>
         <Link href="/admin/games/new">
-          <Button className="btn-gold h-10 px-5 gap-2 text-sm rounded-lg">
+          <Button className="h-10 px-5 gap-2 text-sm rounded-lg">
             <Plus className="w-4 h-4" />
             New Game
           </Button>
@@ -51,10 +51,10 @@ export default async function DashboardPage() {
           { value: totalSessions, label: "Sessions Played", icon: "▶" },
           { value: completedSessions, label: "Completed", icon: "🏆" },
         ].map((stat) => (
-          <div key={stat.label} className="j-card p-5 relative overflow-hidden">
+          <div key={stat.label} className="rounded-lg border bg-card p-5 relative overflow-hidden">
             <div className="absolute top-0 right-0 text-4xl opacity-10 p-3">{stat.icon}</div>
-            <div className="font-russo text-4xl text-[#FFDB58] gold-glow">{stat.value}</div>
-            <div className="text-white/50 text-xs mt-1 font-chakra uppercase tracking-wider">{stat.label}</div>
+            <div className="font-russo text-4xl text-[#FFDB58]">{stat.value}</div>
+            <div className="text-white/50 text-xs mt-1 uppercase tracking-wider">{stat.label}</div>
           </div>
         ))}
       </div>
@@ -67,12 +67,12 @@ export default async function DashboardPage() {
         </div>
 
         {!games || games.length === 0 ? (
-          <div className="j-card p-16 text-center" style={{ borderStyle: "dashed" }}>
+          <div className="rounded-lg border bg-card p-16 text-center" style={{ borderStyle: "dashed" }}>
             <Trophy className="w-12 h-12 text-[#FFDB58]/30 mx-auto mb-4" />
             <p className="font-russo text-white/40 text-lg uppercase tracking-wider">No games yet</p>
-            <p className="text-white/30 text-sm mt-2 font-chakra">Create your first Jeopardy game to get started</p>
+            <p className="text-white/30 text-sm mt-2">Create your first Jeopardy game to get started</p>
             <Link href="/admin/games/new" className="mt-6 inline-block">
-              <Button className="btn-gold h-10 px-6 gap-2 text-sm rounded-lg mt-2">
+              <Button className="h-10 px-6 gap-2 text-sm rounded-lg mt-2">
                 <Plus className="w-4 h-4" />
                 Create Game
               </Button>
@@ -87,7 +87,7 @@ export default async function DashboardPage() {
               return (
                 <div
                   key={game.id}
-                  className="j-card px-5 py-4 flex items-center justify-between hover:border-[#FFDB58]/20 transition-all group"
+                  className="rounded-lg border bg-card px-5 py-4 flex items-center justify-between hover:border-[#FFDB58]/20 transition-all group"
                 >
                   <div className="flex items-center gap-4">
                     <div className="w-10 h-10 rounded-xl bg-[#0A0A3E] flex items-center justify-center flex-shrink-0 border border-[#FFDB58]/20 group-hover:border-[#FFDB58]/40 transition-all">
@@ -97,24 +97,24 @@ export default async function DashboardPage() {
                       <div className="flex items-center gap-2">
                         <span className="font-russo text-white tracking-wider uppercase text-sm">{game.title}</span>
                         {activeSession && (
-                          <span className="text-[9px] font-chakra font-bold uppercase tracking-widest px-2 py-0.5 rounded-full bg-[#228B22]/15 text-[#228B22] border border-[#228B22]/25">
+                          <span className="text-[9px] font-bold uppercase tracking-widest px-2 py-0.5 rounded-full bg-[#228B22]/15 text-[#228B22] border border-[#228B22]/25">
                             Live
                           </span>
                         )}
                       </div>
                       <div className="flex items-center gap-3 mt-0.5">
-                        <span className="text-xs text-white/30 font-chakra">
+                        <span className="text-xs text-white/30">
                           {gameSessions.length} session{gameSessions.length !== 1 ? "s" : ""}
                         </span>
                         <span className="text-white/20">·</span>
-                        <span className="text-xs text-white/30 font-chakra">
+                        <span className="text-xs text-white/30">
                           {formatDistanceToNow(game.created_at)}
                         </span>
                         {game.wrong_answer_penalty && (
-                          <span className="text-[10px] text-[#FFDB58]/40 font-chakra uppercase tracking-wide">penalty on</span>
+                          <span className="text-[10px] text-[#FFDB58]/40 uppercase tracking-wide">penalty on</span>
                         )}
                         {game.final_jeopardy_enabled && (
-                          <span className="text-[10px] text-[#FFDB58]/40 font-chakra uppercase tracking-wide">final jeopardy</span>
+                          <span className="text-[10px] text-[#FFDB58]/40 uppercase tracking-wide">final jeopardy</span>
                         )}
                       </div>
                     </div>
@@ -123,7 +123,7 @@ export default async function DashboardPage() {
                   <div className="flex items-center gap-1.5">
                     <Link href={`/admin/games/${game.id}`}>
                       <Button variant="ghost" size="sm"
-                        className="text-white/40 hover:text-white hover:bg-white/5 gap-1.5 text-xs font-chakra h-8">
+                        className="text-white/40 hover:text-white hover:bg-white/5 gap-1.5 text-xs h-8">
                         <Pencil className="w-3.5 h-3.5" />
                         Edit
                       </Button>
@@ -131,14 +131,14 @@ export default async function DashboardPage() {
 
                     {activeSession ? (
                       <Link href={`/admin/games/${game.id}/run/${activeSession.id}`}>
-                        <Button size="sm" className="bg-[#228B22]/15 hover:bg-[#228B22]/25 text-[#228B22] border border-[#228B22]/30 gap-1.5 text-xs font-chakra h-8 px-3">
+                        <Button size="sm" className="bg-[#228B22]/15 hover:bg-[#228B22]/25 text-[#228B22] border border-[#228B22]/30 gap-1.5 text-xs h-8 px-3">
                           <Play className="w-3 h-3 fill-[#228B22]" />
                           Resume
                         </Button>
                       </Link>
                     ) : (
                       <Link href={`/admin/games/${game.id}`}>
-                        <Button size="sm" className="btn-gold h-8 px-3 gap-1.5 text-xs rounded-lg">
+                        <Button size="sm" className="h-8 px-3 gap-1.5 text-xs rounded-lg">
                           <Play className="w-3 h-3" />
                           Run
                         </Button>
@@ -148,7 +148,7 @@ export default async function DashboardPage() {
                     {gameSessions.length > 0 && (
                       <Link href={`/admin/games/${game.id}/sessions/${gameSessions[0].id}`}>
                         <Button variant="ghost" size="sm"
-                          className="text-white/40 hover:text-white hover:bg-white/5 gap-1.5 text-xs font-chakra h-8">
+                          className="text-white/40 hover:text-white hover:bg-white/5 gap-1.5 text-xs h-8">
                           <BarChart2 className="w-3.5 h-3.5" />
                           Stats
                         </Button>

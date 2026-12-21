@@ -39,7 +39,7 @@ export default function AdminNav({ userEmail }: { userEmail: string }) {
           <nav className="flex items-center gap-2">
             <Link
               href="/admin/dashboard"
-              className="flex items-center gap-1.5 text-white/50 hover:text-[#FFDB58] text-xs font-chakra font-medium uppercase tracking-wider px-3 py-1.5 rounded-lg hover:bg-white/5 transition-all"
+              className="flex items-center gap-1.5 text-white/50 hover:text-[#FFDB58] text-xs font-medium uppercase tracking-wider px-3 py-1.5 rounded-lg hover:bg-white/5 transition-all"
             >
               <LayoutDashboard className="w-3.5 h-3.5" />
               Dashboard
@@ -47,7 +47,7 @@ export default function AdminNav({ userEmail }: { userEmail: string }) {
 
             <div className="w-px h-4 bg-white/15 mx-1" />
 
-            <span className="text-white/30 text-xs hidden sm:block font-chakra">{userEmail}</span>
+            <span className="text-white/30 text-xs hidden sm:block">{userEmail}</span>
 
             <Button
               variant="ghost"

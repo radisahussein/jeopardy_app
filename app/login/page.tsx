@@ -46,10 +46,10 @@ export default function LoginPage() {
         <div className="text-center mb-10">
           <div className="inline-block mb-4">
             <div className="w-16 h-16 rounded-2xl bg-[#FFDB58] flex items-center justify-center mx-auto mb-4">
-              <span className="text-3xl font-black text-[#191970]">J</span>
+              <span className="text-3xl font-bold text-[#191970]">J</span>
             </div>
           </div>
-          <h1 className="text-4xl font-black text-white tracking-tight">
+          <h1 className="text-4xl font-bold text-white tracking-tight">
             JEOPARDY<span className="text-[#FFDB58]">HOST</span>
           </h1>
           <p className="text-white/50 mt-2 text-sm">Sign in to manage your games</p>

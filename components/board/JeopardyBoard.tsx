@@ -98,7 +98,7 @@ export default function JeopardyBoard({ initialBoard }: { initialBoard: Board })
     <div className="h-screen w-screen flex flex-col overflow-hidden" style={{ backgroundColor: "#191970" }}>
       {/* Round header */}
       <div className="text-center py-2">
-        <h2 className="text-[#FFDB58] font-black text-lg tracking-widest uppercase">
+        <h2 className="text-[#FFDB58] font-bold text-lg tracking-widest uppercase">
           {currentRound?.name ?? "Jeopardy"}
         </h2>
       </div>
@@ -122,7 +122,7 @@ export default function JeopardyBoard({ initialBoard }: { initialBoard: Board })
                   className="flex items-center justify-center rounded-lg px-2 py-2"
                   style={{ backgroundColor: "#0A0A3E" }}
                 >
-                  <span className="text-white font-black text-center uppercase tracking-wide leading-tight text-sm">
+                  <span className="text-white font-bold text-center uppercase tracking-wide leading-tight text-sm">
                     {cat.name}
                   </span>
                 </div>
@@ -150,13 +150,13 @@ export default function JeopardyBoard({ initialBoard }: { initialBoard: Board })
                     <motion.div
                       key={q.id}
                       className={`flex items-center justify-center rounded-lg cursor-default transition-all relative ${
-                        revealed ? "opacity-20" : "tile-glow"
+                        revealed ? "opacity-20" : " "
                       } ${isActive ? "ring-2 ring-[#FFDB58]" : ""}`}
                       style={{ backgroundColor: revealed ? "#0a1040" : "#0A0A3E" }}
                       whileHover={!revealed ? { scale: 1.02 } : {}}
                     >
                       {!revealed && (
-                        <span className="text-[#FFDB58] font-black text-xl sm:text-2xl md:text-3xl">
+                        <span className="text-[#FFDB58] font-bold text-xl sm:text-2xl md:text-3xl">
                           ${q.points}
                         </span>
                       )}
@@ -181,8 +181,8 @@ export default function JeopardyBoard({ initialBoard }: { initialBoard: Board })
             >
               <div className="text-center max-w-3xl w-full">
                 <Star className="w-14 h-14 text-[#FFDB58] fill-[#FFDB58] mx-auto mb-4" />
-                <h1 className="text-4xl font-black text-white tracking-widest uppercase mb-1">Final</h1>
-                <h1 className="text-4xl font-black text-[#FFDB58] tracking-widest uppercase mb-6">Jeopardy</h1>
+                <h1 className="text-4xl font-bold text-white tracking-widest uppercase mb-1">Final</h1>
+                <h1 className="text-4xl font-bold text-[#FFDB58] tracking-widest uppercase mb-6">Jeopardy</h1>
 
                 {boardState.screen === "final_wager" && (
                   <>
@@ -191,12 +191,12 @@ export default function JeopardyBoard({ initialBoard }: { initialBoard: Board })
                         initial={{ opacity: 0, y: 10 }}
                         animate={{ opacity: 1, y: 0 }}
                         transition={{ delay: 0.3 }}
-                        className="text-3xl sm:text-4xl md:text-5xl font-black text-white uppercase tracking-widest mb-4"
+                        className="text-3xl sm:text-4xl md:text-5xl font-bold text-white uppercase tracking-widest mb-4"
                       >
                         {board.final.category}
                       </motion.div>
                     )}
-                    <p className="text-white/50 text-lg font-chakra">Place your wagers...</p>
+                    <p className="text-white/50 text-lg">Place your wagers...</p>
                   </>
                 )}
 
@@ -210,7 +210,7 @@ export default function JeopardyBoard({ initialBoard }: { initialBoard: Board })
                     <div className="text-sm font-russo text-[#FFDB58]/60 uppercase tracking-widest">
                       {board.final.category}
                     </div>
-                    <p className="text-white font-black text-2xl sm:text-3xl md:text-4xl leading-tight">
+                    <p className="text-white font-bold text-2xl sm:text-3xl md:text-4xl leading-tight">
                       {board.final.text}
                     </p>
                     {boardState.screen === "final_reveal" && (
@@ -221,7 +221,7 @@ export default function JeopardyBoard({ initialBoard }: { initialBoard: Board })
                         className="mt-4 px-4 py-3 rounded-xl border border-[#FFDB58]/30 bg-[#FFDB58]/8"
                       >
                         <div className="text-[10px] font-russo text-[#FFDB58]/50 uppercase tracking-widest mb-1">Answer</div>
-                        <p className="text-[#FFDB58] font-black text-xl sm:text-2xl">{board.final.answer}</p>
+                        <p className="text-[#FFDB58] font-bold text-xl sm:text-2xl">{board.final.answer}</p>
                       </motion.div>
                     )}
                   </motion.div>
@@ -254,7 +254,7 @@ export default function JeopardyBoard({ initialBoard }: { initialBoard: Board })
                 transition={{ type: "spring", damping: 15 }}
               >
                 <Star className="w-12 h-12 text-[#FFDB58] fill-[#FFDB58] mx-auto mb-2" />
-                <div className="text-4xl font-black text-[#FFDB58] tracking-widest uppercase">
+                <div className="text-4xl font-bold text-[#FFDB58] tracking-widest uppercase">
                   Double Points!
                 </div>
                 {pickerTeam && (
@@ -278,7 +278,7 @@ export default function JeopardyBoard({ initialBoard }: { initialBoard: Board })
                   initial={{ y: -20, opacity: 0 }}
                   animate={{ y: 0, opacity: 1 }}
                   transition={{ delay: 0.1 }}
-                  className={`text-5xl sm:text-6xl md:text-7xl font-black tracking-widest uppercase mb-6 ${
+                  className={`text-5xl sm:text-6xl md:text-7xl font-bold tracking-widest uppercase mb-6 ${
                     boardState.active_question.resolved_correct ? "text-[#228B22]" : "text-[#E0115F]"
                   }`}
                   style={{
@@ -303,7 +303,7 @@ export default function JeopardyBoard({ initialBoard }: { initialBoard: Board })
                   initial={{ y: 20, opacity: 0 }}
                   animate={{ y: 0, opacity: 1 }}
                   transition={{ delay: 0.35 }}
-                  className="text-white font-black text-2xl sm:text-3xl md:text-4xl leading-tight px-4 py-4 rounded-2xl border"
+                  className="text-white font-bold text-2xl sm:text-3xl md:text-4xl leading-tight px-4 py-4 rounded-2xl border"
                   style={{
                     background: boardState.active_question.resolved_correct
                       ? "rgba(34,139,34,0.12)"
@@ -329,7 +329,7 @@ export default function JeopardyBoard({ initialBoard }: { initialBoard: Board })
                   initial={{ y: -20, opacity: 0 }}
                   animate={{ y: 0, opacity: 1 }}
                   transition={{ delay: 0.1 }}
-                  className="text-3xl sm:text-4xl font-black tracking-widest uppercase mb-6 text-[#808080]"
+                  className="text-3xl sm:text-4xl font-bold tracking-widest uppercase mb-6 text-[#808080]"
                   style={{ textShadow: "0 0 30px rgba(128,128,128,0.4)" }}
                 >
                   No Answer
@@ -348,7 +348,7 @@ export default function JeopardyBoard({ initialBoard }: { initialBoard: Board })
                   initial={{ y: 20, opacity: 0 }}
                   animate={{ y: 0, opacity: 1 }}
                   transition={{ delay: 0.35 }}
-                  className="text-white font-black text-2xl sm:text-3xl md:text-4xl leading-tight px-4 py-4 rounded-2xl border border-white/15"
+                  className="text-white font-bold text-2xl sm:text-3xl md:text-4xl leading-tight px-4 py-4 rounded-2xl border border-white/15"
                   style={{ background: "rgba(255,255,255,0.05)" }}
                 >
                   {activeQuestion.answer || "—"}
@@ -392,7 +392,7 @@ export default function JeopardyBoard({ initialBoard }: { initialBoard: Board })
                   initial={{ opacity: 0, y: 20 }}
                   animate={{ opacity: 1, y: 0 }}
                   transition={{ delay: 0.2 }}
-                  className="text-white font-black text-3xl sm:text-4xl md:text-5xl leading-tight"
+                  className="text-white font-bold text-3xl sm:text-4xl md:text-5xl leading-tight"
                 >
                   {activeQuestion.text || "Question text not set"}
                 </motion.h2>
@@ -425,7 +425,7 @@ export default function JeopardyBoard({ initialBoard }: { initialBoard: Board })
                 transition={{ duration: 2.0, times: [0, 0.08, 0.65, 1] }}
               >
                 <motion.div
-                  className="font-russo font-black uppercase tracking-widest text-center select-none"
+                  className="font-russo uppercase tracking-widest text-center select-none"
                   style={{
                     fontSize: "clamp(52px, 13vw, 100px)",
                     color: "#E0115F",
@@ -464,13 +464,13 @@ export default function JeopardyBoard({ initialBoard }: { initialBoard: Board })
             }
           >
             <span
-              className="font-russo font-black text-3xl drop-shadow-lg"
+              className="font-russo text-3xl drop-shadow-lg"
               style={{ color: drainEvent.delta < 0 ? "#E0115F" : "#228B22" }}
             >
               {drainEvent.delta > 0 ? "+" : ""}{formatDollars(drainEvent.delta)}
             </span>
             <span
-              className="font-chakra text-sm font-bold opacity-80"
+              className="text-sm font-bold opacity-80"
               style={{ color: drainEvent.teamColor }}
             >
               {drainEvent.teamName}
@@ -554,13 +554,13 @@ function ScoreCard({
         </span>
       )}
       <span
-        className={`font-black tracking-wide ${isFirst ? "text-xl" : "text-base"}`}
+        className={`font-bold tracking-wide ${isFirst ? "text-xl" : "text-base"}`}
         style={{ color: teamColor }}
       >
         {sessionTeam.team?.name}
       </span>
       <span
-        className={`font-black tabular-nums ${isFirst ? "text-2xl text-[#FFDB58]" : "text-lg text-[#FFDB58]/80"}`}
+        className={`font-bold tabular-nums ${isFirst ? "text-2xl text-[#FFDB58]" : "text-lg text-[#FFDB58]/80"}`}
       >
         {formatDollars(sessionTeam.score)}
       </span>

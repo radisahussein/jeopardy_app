@@ -278,10 +278,10 @@ export default function RunPanel({ session: initialSession, game, initialSession
       <div className="flex items-center justify-between mb-5">
         <div>
           <h1 className="font-russo text-lg text-white uppercase tracking-widest">{game.title}</h1>
-          <p className="text-xs text-white/40 font-chakra mt-0.5">{currentRound?.name ?? "No round"}</p>
+          <p className="text-xs text-white/40 mt-0.5">{currentRound?.name ?? "No round"}</p>
         </div>
         <a href={`/play/${session.id}`} target="_blank" rel="noopener noreferrer">
-          <Button variant="ghost" size="sm" className="gap-1.5 text-xs font-chakra text-white/40 hover:text-[#FFDB58] hover:bg-[#FFDB58]/5 border border-white/10 hover:border-[#FFDB58]/20">
+          <Button variant="ghost" size="sm" className="gap-1.5 text-xs text-white/40 hover:text-[#FFDB58] hover:bg-[#FFDB58]/5 border border-white/10 hover:border-[#FFDB58]/20">
             <ExternalLink className="w-3.5 h-3.5" />
             Board
           </Button>
@@ -291,12 +291,12 @@ export default function RunPanel({ session: initialSession, game, initialSession
       {/* Score cards */}
       <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5 mb-5">
         {sortedSessionTeams.map((st, i) => (
-          <div key={st.id} className="j-card p-3.5 relative overflow-hidden hover:border-[#FFDB58]/20 transition-all">
+          <div key={st.id} className="rounded-lg border bg-card p-3.5 relative overflow-hidden hover:border-[#FFDB58]/20 transition-all">
             <div className="absolute top-0 left-0 w-[3px] h-full rounded-r" style={{ backgroundColor: st.team?.color }} />
             <div className="pl-2.5">
               {i === 0 && <Trophy className="w-3 h-3 text-[#FFDB58] mb-1.5" />}
               <div className="font-russo text-xl text-[#FFDB58]">{formatDollars(st.score)}</div>
-              <div className="text-[10px] text-white/40 truncate font-chakra uppercase tracking-wider mt-0.5">{st.team?.name}</div>
+              <div className="text-[10px] text-white/40 truncate uppercase tracking-wider mt-0.5">{st.team?.name}</div>
             </div>
           </div>
         ))}
@@ -305,12 +305,12 @@ export default function RunPanel({ session: initialSession, game, initialSession
       {/* Main control area */}
       <fieldset disabled={busy} className="min-w-0">
       {session.status === "completed" ? (
-        <div className="j-card p-6 text-center border-[#228B22]/20">
+        <div className="rounded-lg border bg-card p-6 text-center border-[#228B22]/20">
           <Trophy className="w-8 h-8 text-[#228B22] mx-auto mb-2" />
           <p className="font-russo text-[#228B22] uppercase tracking-widest text-base">Game Complete!</p>
-          <p className="text-sm text-white/40 font-chakra mt-1">Leaderboard shown on board.</p>
+          <p className="text-sm text-white/40 mt-1">Leaderboard shown on board.</p>
           <a href={`/play/${session.id}/final`} target="_blank" rel="noopener noreferrer">
-            <Button className="mt-4 bg-[#228B22]/20 hover:bg-[#228B22]/30 text-[#228B22] border border-[#228B22]/30 gap-2 font-chakra" size="sm">
+            <Button className="mt-4 bg-[#228B22]/20 hover:bg-[#228B22]/30 text-[#228B22] border border-[#228B22]/30 gap-2" size="sm">
               <ExternalLink className="w-3.5 h-3.5" />
               View Leaderboard
             </Button>

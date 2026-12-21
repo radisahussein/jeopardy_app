@@ -3,21 +3,17 @@ import { Russo_One, Chakra_Petch } from "next/font/google";
 import { Toaster } from "@/components/ui/sonner";
 import "./globals.css";
 
-const russoOne = Russo_One({
-  variable: "--font-russo",
-  subsets: ["latin"],
-  weight: "400",
-});
-
+const russoOne = Russo_One({ variable: "--font-russo", subsets: ["latin"], weight: "400", display: "swap" });
 const chakraPetch = Chakra_Petch({
   variable: "--font-chakra",
   subsets: ["latin"],
-  weight: ["300", "400", "500", "600", "700"],
+  weight: ["400", "500", "600", "700"],
+  display: "swap",
 });
 
 export const metadata: Metadata = {
-  title: "Jeopardy Host",
-  description: "Host your own Jeopardy game",
+  title: { template: "%s · Jeopardy Host", default: "Jeopardy Host" },
+  description: "Build a Jeopardy-style trivia game, run it from your phone and show the board on a TV.",
 };
 
 export default function RootLayout({
@@ -26,13 +22,10 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html
-      lang="en"
-      className={`${russoOne.variable} ${chakraPetch.variable} h-full antialiased`}
-    >
-      <body className="min-h-full flex flex-col bg-[#191970] text-white font-chakra">
+    <html lang="en" className={`dark ${russoOne.variable} ${chakraPetch.variable} h-full antialiased`}>
+      <body className="min-h-full flex flex-col bg-background text-foreground">
         {children}
-        <Toaster richColors position="top-right" />
+        <Toaster position="top-right" />
       </body>
     </html>
   );
