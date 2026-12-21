@@ -8,10 +8,10 @@ import Wordmark from "@/components/Wordmark";
 
 export default function ErrorPage({
   error,
-  unstable_retry,
+  retry,
 }: {
   error: Error & { digest?: string };
-  unstable_retry: () => void;
+  retry: () => void;
 }) {
   useEffect(() => {
     console.error(error);
@@ -26,7 +26,7 @@ export default function ErrorPage({
       <h1 className="font-russo text-title text-fg uppercase">Something went wrong</h1>
       <p className="text-base text-fg-2">This page didn&apos;t load. Try again, or go back to your games.</p>
       <div className="mt-4 flex w-full flex-col gap-3 sm:w-auto sm:flex-row">
-        <Button onClick={() => unstable_retry()}>
+        <Button onClick={() => retry()}>
           <RotateCcw aria-hidden />
           Try again
         </Button>
