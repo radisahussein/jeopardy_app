@@ -25,9 +25,11 @@ Next.js 16 App Router · Supabase (Realtime via postgres_changes) · Framer Moti
 - [x] Wrong answer penalty toggle (deducts points or no-op)
 
 ### Animations
-- [x] INCORRECT flash — red overlay glow on board screen, fades after 2s
-- [x] Score drain animation — points fly from the center to the team's score card
-- [x] Score flash on ScoreCard — green (up) / red (down) on change
+- [x] Wrong answer — the stage tints and a WRONG band holds for 1.8s, then the clue returns
+- [x] Score drain animation — the amount flies from the foot of the stage to that team's own score card
+- [x] Score flash on ScoreCard — green (up) / red (down) tint and the signed amount, then the card moves to its new place
+- [x] End-of-game podium (`/play/[sessionId]/final`) — blocks rise third to first, then one pass of confetti
+- [x] Reduced motion keeps only fades (no flight, wipes or confetti)
 - [x] Events driven by unique `last_incorrect_event` + `score_delta_event` IDs in board_state
 
 ### Double Points
@@ -42,14 +44,15 @@ Next.js 16 App Router · Supabase (Realtime via postgres_changes) · Framer Moti
 - [x] Admin editor: Category / Question text / Answer fields in GameEditor sidebar
 - [x] JSON import supports `final_jeopardy` field at root level
 - [x] Board screens: `final_wager` → `final_question` → `final_reveal`
+- [x] Reveal shows each team's bet and verdict as the host judges it (needs migration `012_board_bets.sql`)
 - [x] Admin run panel shows question reference card during final phases
 - [x] Final wager state hydrated from DB on page load/refresh (survives admin reconnect)
 
 ### Score Display (Player Board)
 - [x] Centered score bar at bottom of board
 - [x] Sorted highest → lowest score
-- [x] Leader card: `★ LEAD` badge, team-color glow halo, larger score
-- [x] Non-leaders: rank number (`#2`, `#3`) below score
+- [x] Leader card: gold ring, trophy and a larger score; a tie for the top score has no leader
+- [x] Every card shows its place (`1st`, `2nd`); tied teams share a place
 - [x] Score delta animation wired
 
 ### JSON Import
@@ -104,4 +107,3 @@ Next.js 16 App Router · Supabase (Realtime via postgres_changes) · Framer Moti
 ## Pending / Known Gaps
 
 - [ ] Run migrations `002`, `003`, `004` in Supabase SQL Editor (user action required)
-- [ ] End-of-game leaderboard screen (`/play/[sessionId]/final`) — podium layout, confetti

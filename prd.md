@@ -62,14 +62,14 @@ Offline trivia hosting tool. Admin creates games, hosts live sessions from phone
 - Full-screen dark blue board (Jeopardy aesthetic)
 - Category headers top, point tiles in grid
 - Revealed questions greyed out
-- Active question overlays board (slides in)
+- Active question opens out of its tile and closes back into it
 - Score bar centered at bottom, sorted high→low
-- Leader highlighted with badge + glow
+- Leader highlighted with a gold ring and trophy; every card shows its place, ties share one
 - No double indicator visible to players (surprise preserved)
 
 ### Animations
-- INCORRECT flash: red glow overlay on board, fades 2s
-- Score drain: points visually flow downward to score bar on wrong answer
+- Wrong answer: the stage tints red and a WRONG band holds for 1.8s
+- Score drain: the amount flies from the stage to that team's own score card
 - Score card flash: green (gain) / red (loss) on change
 - All animation events driven by unique IDs in board_state (no extra DB round-trips)
 
